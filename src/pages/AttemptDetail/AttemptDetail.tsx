@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   Card,
@@ -11,7 +11,6 @@ import {
   Statistic,
   Tabs,
   Image,
-  Timeline,
 } from "antd";
 import type { TabsProps } from "antd";
 import type { ColumnsType } from "antd/es/table";
@@ -32,8 +31,10 @@ import {
   mockRooms,
   mockContests,
   mockAuditLogs,
+  mockProcessBlacklist,
 } from "../../data/mockData";
 import type { Violation, Process } from "../../types";
+import AuditTimeline from "../../components/Attempt/AuditTimeline";
 
 const AttemptDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -50,6 +51,31 @@ const AttemptDetail: React.FC = () => {
   const attemptProcesses = mockProcesses.filter(
     (p) => p.attempt_id === parseInt(id || "0")
   );
+  const orderedAttemptProcesses = useMemo(() => {
+    const toTimestamp = (value?: string) => {
+      if (!value) {
+        return 0;
+      }
+      const parsed = new Date(value).getTime();
+      return Number.isNaN(parsed) ? 0 : parsed;
+    };
+
+    return attemptProcesses.slice().sort((a, b) => {
+      const aRunning = a.status === "running";
+      const bRunning = b.status === "running";
+      if (aRunning !== bRunning) {
+        return aRunning ? -1 : 1;
+      }
+
+      const aStart = toTimestamp(a.start_time);
+      const bStart = toTimestamp(b.start_time);
+      if (aStart !== bStart) {
+        return bStart - aStart;
+      }
+
+      return a.name.localeCompare(b.name);
+    });
+  }, [attemptProcesses]);
   const attemptLogs = mockAuditLogs.filter(
     (l) => l.attempt_id === parseInt(id || "0")
   );
@@ -184,7 +210,7 @@ const AttemptDetail: React.FC = () => {
               <Card>
                 <Statistic
                   title="Tiến trình"
-                  value={attemptProcesses.length}
+                  value={orderedAttemptProcesses.length}
                   prefix={<PlayCircleOutlined />}
                   valueStyle={{ color: "#1890ff" }}
                 />
@@ -195,7 +221,7 @@ const AttemptDetail: React.FC = () => {
                 <Statistic
                   title="Đang chạy"
                   value={
-                    attemptProcesses.filter((p) => p.status === "running")
+                    orderedAttemptProcesses.filter((p) => p.status === "running")
                       .length
                   }
                   prefix={<CheckCircleOutlined />}
@@ -215,33 +241,13 @@ const AttemptDetail: React.FC = () => {
             </Col>
           </Row>
 
-          <Card title="Timeline hoạt động" style={{ marginTop: 24 }}>
-            <Timeline
-              items={attemptLogs.map((log) => ({
-                color:
-                  log.type === "login"
-                    ? "green"
-                    : log.type === "logout"
-                    ? "blue"
-                    : "orange",
-                children: (
-                  <>
-                    <strong>
-                      {log.type === "login"
-                        ? "Đăng nhập"
-                        : log.type === "logout"
-                        ? "Đăng xuất"
-                        : "Hành động"}
-                    </strong>
-                    <br />
-                    {log.details}
-                    <br />
-                    <small>
-                      {new Date(log.created_at).toLocaleString("vi-VN")}
-                    </small>
-                  </>
-                ),
-              }))}
+          <Card title="Audit Timeline" style={{ marginTop: 24 }}>
+            <AuditTimeline
+              processes={orderedAttemptProcesses}
+              logs={attemptLogs}
+              blacklist={mockProcessBlacklist}
+              startTime={attempt.started_at}
+              endTime={attempt.ended_at}
             />
           </Card>
         </div>
@@ -262,11 +268,11 @@ const AttemptDetail: React.FC = () => {
     },
     {
       key: "processes",
-      label: `Tiến trình (${attemptProcesses.length})`,
+      label: `Tiến trình (${orderedAttemptProcesses.length})`,
       children: (
         <Table
           columns={processColumns}
-          dataSource={attemptProcesses}
+          dataSource={orderedAttemptProcesses}
           rowKey="id"
           pagination={{ pageSize: 10 }}
           scroll={{ x: 800 }}

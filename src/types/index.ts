@@ -52,7 +52,6 @@ export interface Process {
   parent_id: number;
   start_time: string;
   end_time: string;
-  data: string;
   attempt_id: number;
   status: "running" | "stopped";
 }

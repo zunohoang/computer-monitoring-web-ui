@@ -196,21 +196,7 @@ const ProcessMonitor: React.FC = () => {
                 )}
               </Descriptions.Item>
             </Descriptions>
-
-            {selectedProcess.data && selectedProcess.data !== "{}" && (
-              <Card title="Dữ liệu bổ sung" style={{ marginTop: 16 }}>
-                <pre
-                  style={{
-                    background: "#f5f5f5",
-                    padding: 12,
-                    borderRadius: 4,
-                  }}
-                >
-                  {JSON.stringify(JSON.parse(selectedProcess.data), null, 2)}
-                </pre>
-              </Card>
-            )}
-
+            
             <Card title="Timeline" style={{ marginTop: 16 }}>
               <Timeline
                 items={[
