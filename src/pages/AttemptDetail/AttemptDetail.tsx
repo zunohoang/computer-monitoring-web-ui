@@ -41,15 +41,15 @@ const AttemptDetail: React.FC = () => {
   const navigate = useNavigate();
 
   const attempt = mockAttempts.find((a) => a.id === parseInt(id || "0"));
-  const student = mockContestLabels.find((l) => l.std === attempt?.std);
-  const room = mockRooms.find((r) => r.id === attempt?.room_id);
-  const contest = mockContests.find((c) => c.id === room?.contest_id);
+  const student = mockContestLabels.find((l) => l.sbd === attempt?.sbd);
+  const room = mockRooms.find((r) => r.id === attempt?.roomId);
+  const contest = mockContests.find((c) => c.id === room?.contestId);
 
   const attemptViolations = mockViolations.filter(
-    (v) => v.attempt_id === parseInt(id || "0")
+    (v) => v.attemptId === parseInt(id || "0")
   );
   const attemptProcesses = mockProcesses.filter(
-    (p) => p.attempt_id === parseInt(id || "0")
+    (p) => p.attemptId === parseInt(id || "0")
   );
   const orderedAttemptProcesses = useMemo(() => {
     const toTimestamp = (value?: string) => {
@@ -67,8 +67,8 @@ const AttemptDetail: React.FC = () => {
         return aRunning ? -1 : 1;
       }
 
-      const aStart = toTimestamp(a.start_time);
-      const bStart = toTimestamp(b.start_time);
+      const aStart = toTimestamp(a.startTime);
+      const bStart = toTimestamp(b.startTime);
       if (aStart !== bStart) {
         return bStart - aStart;
       }
@@ -77,7 +77,7 @@ const AttemptDetail: React.FC = () => {
     });
   }, [attemptProcesses]);
   const attemptLogs = mockAuditLogs.filter(
-    (l) => l.attempt_id === parseInt(id || "0")
+    (l) => l.attemptId === parseInt(id || "0")
   );
 
   if (!attempt) {
@@ -130,8 +130,8 @@ const AttemptDetail: React.FC = () => {
     },
     {
       title: "Thời gian",
-      dataIndex: "created_at",
-      key: "created_at",
+      dataIndex: "createdAt",
+      key: "createdAt",
       width: 160,
       render: (date: string) => new Date(date).toLocaleString("vi-VN"),
     },
@@ -152,15 +152,15 @@ const AttemptDetail: React.FC = () => {
     },
     {
       title: "Thời gian bắt đầu",
-      dataIndex: "start_time",
-      key: "start_time",
+      dataIndex: "startTime",
+      key: "startTime",
       width: 160,
       render: (date: string) => new Date(date).toLocaleString("vi-VN"),
     },
     {
       title: "Thời gian kết thúc",
-      dataIndex: "end_time",
-      key: "end_time",
+      dataIndex: "endTime",
+      key: "endTime",
       width: 160,
       render: (date: string) =>
         date ? new Date(date).toLocaleString("vi-VN") : "-",
@@ -246,8 +246,8 @@ const AttemptDetail: React.FC = () => {
               processes={orderedAttemptProcesses}
               logs={attemptLogs}
               blacklist={mockProcessBlacklist}
-              startTime={attempt.started_at}
-              endTime={attempt.ended_at}
+              startTime={attempt.startedAt}
+              endTime={attempt.endedAt}
             />
           </Card>
         </div>
@@ -298,7 +298,7 @@ const AttemptDetail: React.FC = () => {
               >
                 <Card.Meta
                   title={<div style={{ fontSize: 12 }}>{img.text}</div>}
-                  description={new Date(img.created_at).toLocaleString("vi-VN")}
+                  description={new Date(img.createdAt).toLocaleString("vi-VN")}
                 />
               </Card>
             </Col>
@@ -322,7 +322,7 @@ const AttemptDetail: React.FC = () => {
       <Card
         title={
           <h2 style={{ margin: 0 }}>
-            Chi tiết Máy tính - {attempt.std} ({student?.full_name})
+            Chi tiết Máy tính - {attempt.sbd} ({student?.fullName})
           </h2>
         }
         style={{ marginBottom: 24 }}
@@ -330,17 +330,17 @@ const AttemptDetail: React.FC = () => {
         <Descriptions bordered column={2}>
           <Descriptions.Item label="ID">{attempt.id}</Descriptions.Item>
           <Descriptions.Item label="Mã sinh viên">
-            {attempt.std}
+            {attempt.sbd}
           </Descriptions.Item>
           <Descriptions.Item label="Họ tên">
-            {student?.full_name || "N/A"}
+            {student?.fullName || "N/A"}
           </Descriptions.Item>
           <Descriptions.Item label="Vị trí">
             {attempt.location}
           </Descriptions.Item>
           <Descriptions.Item label="Phòng thi">
             <a onClick={() => navigate(`/rooms/${room?.id}`)}>
-              {room?.access_code || "N/A"}
+              {room?.accessCode || "N/A"}
             </a>
           </Descriptions.Item>
           <Descriptions.Item label="Cuộc thi">
@@ -371,13 +371,13 @@ const AttemptDetail: React.FC = () => {
             </Tag>
           </Descriptions.Item>
           <Descriptions.Item label="Thời gian bắt đầu">
-            {attempt.started_at
-              ? new Date(attempt.started_at).toLocaleString("vi-VN")
+            {attempt.startedAt
+              ? new Date(attempt.startedAt).toLocaleString("vi-VN")
               : "Chưa bắt đầu"}
           </Descriptions.Item>
           <Descriptions.Item label="Thời gian kết thúc">
-            {attempt.ended_at
-              ? new Date(attempt.ended_at).toLocaleString("vi-VN")
+            {attempt.endedAt
+              ? new Date(attempt.endedAt).toLocaleString("vi-VN")
               : "Chưa kết thúc"}
           </Descriptions.Item>
         </Descriptions>

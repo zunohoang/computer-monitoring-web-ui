@@ -1,78 +1,114 @@
-// Types dựa trên database schema
+// Domain model types shared across the frontend.
 export interface User {
   id: number;
-  username: string;
-  email: string;
-  password_hash: string;
-  role: "admin" | "examiner";
-  full_name: string;
-  pass_change: number;
+  username?: string;
+  email?: string;
+  role?: "ADMIN" | "EXAMINER" | "PROCTOR";
+  fullName?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface Contest {
   id: number;
   name: string;
-  description: string;
-  start_time: string;
-  end_time: string;
-  created_by: number;
-  created_at: string;
-  updated_at: string;
+  description?: string;
+  startTime?: string;
+  endTime?: string;
+  createdBy: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ContestDetail extends Contest {
+  rooms: Room[];
+  contestSbds: ContestLabel[];
+  creator?: User;
+}
+
+export interface ContestStatistics {
+  totalContests: number;
+  onGoingContestsQty: number;
+  upCommingContestsQty: number;
 }
 
 export interface Room {
   id: number;
-  contest_id: number;
-  access_code: string;
-  rs_start_time: string; // Thời gian bắt đầu thi
-  rs_end_time: string; // Thời gian kết thúc thi
-  registration_start_time: string; // Thời gian bắt đầu đăng ký
-  registration_end_time: string; // Thời gian kết thúc đăng ký
-  capacity: number;
-  auto_approve: boolean; // true: tự động duyệt, false: cần duyệt thủ công
+  contestId: number;
+  accessCode?: string;
+  rgStartTime: string;
+  rgEndTime: string;
+  capacity?: number;
+  contestName?: string;
+}
+
+export interface RoomDetail {
+  id: number;
+  contestId: number;
+  accessCode?: string;
+  rgStartTime: string;
+  rgEndTime: string;
+  capacity?: number;
+  contest?: Contest;
+  participants: AttemptParticipant[];
 }
 
 export interface Attempt {
   id: number;
-  content_id: number;
-  std: number;
-  rs_ct: string;
-  room_id: number;
-  location: string;
-  status: "active" | "completed" | "pending";
-  approval_status: "pending" | "approved" | "rejected"; // Trạng thái duyệt
-  started_at: string;
-  ended_at: string;
+  contestId: number;
+  sbd: number;
+  rsCt?: string;
+  fullName?: string;
+  ipAddress?: string;
+  location?: string;
+  roomId?: number;
+  roomAccessCode?: string;
+  status?: string;
+  approvalStatus?: "pending" | "approved" | "rejected";
+  startedAt?: string;
+  endedAt?: string;
+}
+
+export interface AttemptParticipant {
+  attemptId: number;
+  sbd: number;
+  fullName?: string;
+  status?: string;
+  ipAddress?: string;
+  location?: string;
+  startedAt?: string;
+  endedAt?: string;
 }
 
 export interface Process {
   id: number;
   pid: number;
   name: string;
-  parent_id: number;
-  start_time: string;
-  end_time: string;
-  attempt_id: number;
-  status: "running" | "stopped";
+  parentId?: number;
+  startTime?: string;
+  endTime?: string;
+  attemptId: number;
+  status: string;
 }
 
 export interface Image {
   id: number;
   text: string;
-  created_at: string;
+  createdAt: string;
   meta: string;
   status: "active" | "deleted";
 }
 
 export interface AuditLog {
   id: number;
-  type: "login" | "logout" | "action";
-  attempt_id: number;
-  process_id: number;
-  image_id: number;
-  alert_id: number;
-  created_at: string;
+  type: string;
+  attemptId?: number;
+  processId?: number;
+  imageId?: number;
+  alertId?: number;
+  createdAt: string;
   details: string;
+  attempt?: AuditAttempt;
 }
 
 export interface Alert {
@@ -81,34 +117,37 @@ export interface Alert {
   name: string;
   description: string;
   severity: "low" | "medium" | "high";
-  updated_at: string;
+  updatedAt: string;
 }
 
 export interface Violation {
   id: number;
-  severity: "low" | "medium" | "high";
-  text: string;
+  severity?: "low" | "medium" | "high";
+  text?: string;
+  note?: string;
   handled: boolean;
-  handled_at: string;
-  handled_by: number;
-  attempt_id: number;
-  alert_id: number;
-  created_by: number;
-  created_at: string;
-  updated_at: string;
-  log_start_time: string;
-  log_end_time: string;
+  handledAt?: string;
+  handledBy?: number;
+  attemptId: number;
+  sbd?: number;
+  contestName?: string;
+  alertId?: number;
+  createdBy?: number;
+  createdAt: string;
+  updatedAt?: string;
+  logStartTime?: string;
+  logEndTime?: string;
 }
 
 export interface Message {
   id: number;
   type: "info" | "warning" | "error";
   content: string;
-  created_at: string;
-  created_by: number;
-  room_id: number;
-  attempt_id: number;
-  context_id: number;
+  createdAt: string;
+  createdBy: number;
+  roomId: number;
+  attemptId: number;
+  contextId: number;
   title: string;
 }
 
@@ -120,14 +159,88 @@ export interface ProcessBlacklist {
 
 export interface ContestProcessBlacklist {
   id: number;
-  process_id: number;
-  contest_id: number;
+  processId: number;
+  contestId: number;
 }
 
 export interface ContestLabel {
   id: number;
-  std: number;
-  full_name: string;
-  contest_id: number;
-  user_id: number;
+  sbd: number;
+  fullName: string;
+  contestId: number;
+  userId: number;
+}
+
+export interface DashboardStatistics {
+  onGoingContestsQty: number;
+  openingRoomsQty: number;
+  performingParticipantsQty: number;
+  pendingParticipantsQty: number;
+}
+
+export interface DetailParticipantStatistics {
+  screenshotsQty: number;
+  runningProcessesQty: number;
+  totalProcesses: number;
+  violationQty: number;
+}
+
+export interface RoomDetailStatistics {
+  rejectedQty: number;
+  acceptedQty: number;
+  joinedQty: number;
+}
+
+export interface RoomManagementStatistics {
+  openingRoomsQty: number;
+  attemptsQty: number;
+  violationsQty: number;
+}
+
+export interface PaginatedResult<T> {
+  data: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface AuditAttempt {
+  id: number;
+  studentCode?: string;
+  studentName?: string;
+  fullName?: string;
+  machineName?: string;
+  roomId?: number;
+  roomCode?: string;
+  contestName?: string;
+}
+
+export interface AuditProcess {
+  id: number;
+  pid: number;
+  name: string;
+  parentId: number;
+  startTime?: string;
+  endTime?: string;
+  status: string;
+}
+
+export interface AttemptAuditData {
+  attempt?: AuditAttempt;
+  processes?: AuditProcess[];
+}
+
+export interface ScreenshotInfo {
+  id: number;
+  attemptId: number;
+  imageUrl: string;
+  createdAt: string;
+  fileSize?: string | null;
+}
+
+export interface AttemptScreenshots {
+  attemptId: number;
+  totalCount: number;
+  screenshots: ScreenshotInfo[];
 }

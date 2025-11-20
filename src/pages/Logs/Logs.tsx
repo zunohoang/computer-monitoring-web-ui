@@ -1,20 +1,37 @@
 import React from "react";
-import { Table, Tag, Card } from "antd";
-import type { ColumnsType } from "antd/es/table";
 import {
-  mockAuditLogs,
-  mockAttempts,
-  mockContestLabels,
-} from "../../data/mockData";
-import type { AuditLog } from "../../types";
+  Table,
+  Tag,
+  Card,
+  Space,
+  Select,
+  InputNumber,
+  Spin,
+  Empty,
+} from "antd";
+import type { ColumnsType } from "antd/es/table";
+import { useQuery } from "@tanstack/react-query";
+import { fetchAuditLogs } from "../../services/auditLogService";
+import type { AuditLog, PaginatedResult } from "../../types";
+
+const PAGE_SIZE = 20;
 
 const Logs: React.FC = () => {
-  const getStudentInfo = (attemptId: number) => {
-    const attempt = mockAttempts.find((a) => a.id === attemptId);
-    if (!attempt || attemptId === 0) return "Hệ thống";
-    const label = mockContestLabels.find((l) => l.std === attempt.std);
-    return `${attempt.std} - ${label?.full_name || "N/A"}`;
-  };
+  const [typeFilter, setTypeFilter] = React.useState<string | undefined>();
+  const [attemptIdFilter, setAttemptIdFilter] = React.useState<number | undefined>();
+  const [page, setPage] = React.useState(1);
+
+  const logsQuery = useQuery<PaginatedResult<AuditLog>>({
+    queryKey: ["auditLogs", { page, typeFilter, attemptIdFilter }],
+    queryFn: () =>
+      fetchAuditLogs({
+        page,
+        pageSize: PAGE_SIZE,
+        type: typeFilter,
+        attemptId: attemptIdFilter,
+      }),
+    placeholderData: (previousData) => previousData,
+  });
 
   const columns: ColumnsType<AuditLog> = [
     {
@@ -27,52 +44,106 @@ const Logs: React.FC = () => {
       title: "Loại",
       dataIndex: "type",
       key: "type",
-      width: 120,
-      render: (type: string) => {
-        const config = {
-          login: { color: "green", text: "Đăng nhập" },
-          logout: { color: "blue", text: "Đăng xuất" },
-          action: { color: "orange", text: "Hành động" },
-        };
-        const { color, text } = config[type as keyof typeof config];
-        return <Tag color={color}>{text}</Tag>;
-      },
+      width: 140,
+      render: (type: string) => (
+        <Tag color="blue" style={{ textTransform: "uppercase" }}>
+          {type}
+        </Tag>
+      ),
     },
     {
-      title: "Người dùng",
-      dataIndex: "attempt_id",
-      key: "user",
+      title: "Attempt",
+      dataIndex: ["attempt", "studentCode"],
+      key: "attempt",
       width: 200,
-      render: (attemptId: number) => getStudentInfo(attemptId),
+      render: (_, record) =>
+        record.attempt
+          ? `${record.attempt.studentCode ?? record.attempt.id} - ${
+              record.attempt.studentName ?? record.attempt.fullName ?? "N/A"
+            }`
+          : record.attemptId || "Hệ thống",
     },
     {
       title: "Chi tiết",
       dataIndex: "details",
       key: "details",
-      width: 300,
+      width: 360,
       ellipsis: true,
     },
     {
       title: "Thời gian",
-      dataIndex: "created_at",
-      key: "created_at",
-      width: 180,
+      dataIndex: "createdAt",
+      key: "createdAt",
+      width: 200,
       render: (date: string) => new Date(date).toLocaleString("vi-VN"),
     },
   ];
+
+  const dataSource = logsQuery.data?.data ?? [];
 
   return (
     <div>
       <h1 style={{ marginBottom: 24 }}>Lịch sử Hoạt động</h1>
 
+      <Card style={{ marginBottom: 16 }}>
+        <Space wrap>
+          <Select
+            allowClear
+            placeholder="Loại log"
+            style={{ width: 200 }}
+            value={typeFilter}
+            onChange={(value) => {
+              setTypeFilter(value);
+              setPage(1);
+            }}
+            options={[
+              { label: "Process", value: "process" },
+              { label: "telemetry", value: "telemetry" },
+              { label: "violation", value: "violation" },
+              { label: "login", value: "login" },
+            ]}
+          />
+          <InputNumber
+            placeholder="Attempt ID"
+            min={1}
+            value={attemptIdFilter}
+            onChange={(value) => {
+              setAttemptIdFilter(value ?? undefined);
+              setPage(1);
+            }}
+          />
+        </Space>
+      </Card>
+
       <Card>
-        <Table
-          columns={columns}
-          dataSource={mockAuditLogs}
-          rowKey="id"
-          pagination={{ pageSize: 15 }}
-          scroll={{ x: 900 }}
-        />
+        {logsQuery.isLoading ? (
+          <div
+            style={{
+              minHeight: 160,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Spin tip="Đang tải nhật ký..." />
+          </div>
+        ) : dataSource.length ? (
+          <Table
+            columns={columns}
+            dataSource={dataSource}
+            rowKey="id"
+            pagination={{
+              current: page,
+              pageSize: PAGE_SIZE,
+              total: logsQuery.data?.total ?? 0,
+              onChange: setPage,
+              showSizeChanger: false,
+            }}
+            scroll={{ x: 900 }}
+          />
+        ) : (
+          <Empty description="Không tìm thấy log phù hợp" />
+        )}
       </Card>
     </div>
   );

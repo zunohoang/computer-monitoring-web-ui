@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Table,
   Button,
@@ -18,19 +19,72 @@ import {
   DeleteOutlined,
   EyeOutlined,
 } from "@ant-design/icons";
-import { mockContests } from "../../data/mockData";
-import type { Contest } from "../../types";
 import dayjs from "dayjs";
+import {
+  createContest,
+  deleteContest,
+  fetchContests,
+  updateContest,
+  type ContestPayload,
+} from "../../services/contestService";
+import type { Contest } from "../../types";
 
 const { RangePicker } = DatePicker;
 const { TextArea } = Input;
 
+type ContestFormValues = {
+  name: string;
+  description?: string;
+  time: [dayjs.Dayjs, dayjs.Dayjs];
+};
+
 const Contests: React.FC = () => {
   const navigate = useNavigate();
-  const [contests, setContests] = useState<Contest[]>(mockContests);
+  const queryClient = useQueryClient();
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [editingContest, setEditingContest] = useState<Contest | null>(null);
-  const [form] = Form.useForm();
+  const [form] = Form.useForm<ContestFormValues>();
+
+  const { data: contests, isLoading } = useQuery({
+    queryKey: ["contests"],
+    queryFn: fetchContests,
+  });
+
+  const createMutation = useMutation({
+    mutationFn: createContest,
+    onSuccess: () => {
+      message.success("Tạo cuộc thi thành công");
+      queryClient.invalidateQueries({ queryKey: ["contests"] });
+      closeModal();
+    },
+    onError: (error: Error) => {
+      message.error(error.message);
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, payload }: { id: number; payload: ContestPayload }) =>
+      updateContest(id, payload),
+    onSuccess: () => {
+      message.success("Cập nhật cuộc thi thành công");
+      queryClient.invalidateQueries({ queryKey: ["contests"] });
+      closeModal();
+    },
+    onError: (error: Error) => {
+      message.error(error.message);
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => deleteContest(id),
+    onSuccess: () => {
+      message.success("Xóa cuộc thi thành công");
+      queryClient.invalidateQueries({ queryKey: ["contests"] });
+    },
+    onError: (error: Error) => {
+      message.error(error.message);
+    },
+  });
 
   const columns: ColumnsType<Contest> = [
     {
@@ -53,46 +107,54 @@ const Contests: React.FC = () => {
     },
     {
       title: "Thời gian bắt đầu",
-      dataIndex: "start_time",
-      key: "start_time",
-      width: 160,
-      render: (date: string) => new Date(date).toLocaleString("vi-VN"),
+      dataIndex: "startTime",
+      key: "startTime",
+      width: 180,
+      render: (date?: string) =>
+        date ? new Date(date).toLocaleString("vi-VN") : "Chưa cập nhật",
     },
     {
       title: "Thời gian kết thúc",
-      dataIndex: "end_time",
-      key: "end_time",
-      width: 160,
-      render: (date: string) => new Date(date).toLocaleString("vi-VN"),
+      dataIndex: "endTime",
+      key: "endTime",
+      width: 180,
+      render: (date?: string) =>
+        date ? new Date(date).toLocaleString("vi-VN") : "Chưa cập nhật",
     },
     {
       title: "Trạng thái",
       key: "status",
-      width: 130,
+      width: 140,
       render: (_, record) => {
-        const now = new Date();
-        const start = new Date(record.start_time);
-        const end = new Date(record.end_time);
+        const now = Date.now();
+        const start = record.startTime
+          ? new Date(record.startTime).getTime()
+          : 0;
+        const end = record.endTime ? new Date(record.endTime).getTime() : 0;
+
+        if (!start || !end) {
+          return <Tag color="default">Chưa có lịch</Tag>;
+        }
 
         if (now < start) {
           return <Tag color="blue">Sắp diễn ra</Tag>;
-        } else if (now > end) {
-          return <Tag color="default">Đã kết thúc</Tag>;
-        } else {
-          return <Tag color="green">Đang diễn ra</Tag>;
         }
+        if (now > end) {
+          return <Tag color="default">Đã kết thúc</Tag>;
+        }
+        return <Tag color="green">Đang diễn ra</Tag>;
       },
     },
     {
       title: "Thao tác",
       key: "action",
-      width: 200,
+      width: 220,
       render: (_, record) => (
         <Space size="small">
           <Button
             type="link"
             icon={<EyeOutlined />}
-            onClick={() => handleView(record)}
+            onClick={() => navigate(`/contests/${record.id}`)}
           >
             Xem
           </Button>
@@ -107,6 +169,7 @@ const Contests: React.FC = () => {
             type="link"
             danger
             icon={<DeleteOutlined />}
+            loading={deleteMutation.isPending && deleteMutation.variables === record.id}
             onClick={() => handleDelete(record.id)}
           >
             Xóa
@@ -116,23 +179,33 @@ const Contests: React.FC = () => {
     },
   ];
 
+  const openModal = () => {
+    setIsModalVisible(true);
+  };
+
+  const closeModal = () => {
+    setIsModalVisible(false);
+    setEditingContest(null);
+    form.resetFields();
+  };
+
   const handleAdd = () => {
     setEditingContest(null);
     form.resetFields();
-    setIsModalVisible(true);
+    openModal();
   };
 
   const handleEdit = (contest: Contest) => {
     setEditingContest(contest);
     form.setFieldsValue({
-      ...contest,
-      time: [dayjs(contest.start_time), dayjs(contest.end_time)],
+      name: contest.name,
+      description: contest.description,
+      time: [
+        contest.startTime ? dayjs(contest.startTime) : dayjs(),
+        contest.endTime ? dayjs(contest.endTime) : dayjs(),
+      ],
     });
-    setIsModalVisible(true);
-  };
-
-  const handleView = (contest: Contest) => {
-    navigate(`/contests/${contest.id}`);
+    openModal();
   };
 
   const handleDelete = (id: number) => {
@@ -142,59 +215,34 @@ const Contests: React.FC = () => {
       okText: "Xóa",
       okType: "danger",
       cancelText: "Hủy",
-      onOk: () => {
-        setContests(contests.filter((c) => c.id !== id));
-        message.success("Xóa cuộc thi thành công");
-      },
+      onOk: () => deleteMutation.mutate(id),
     });
   };
 
-  const handleOk = () => {
-    form.validateFields().then((values) => {
-      const [startTime, endTime] = values.time;
+  const handleSubmit = async () => {
+    try {
+      const values = await form.validateFields();
+      const payload: ContestPayload = {
+        name: values.name,
+        description: values.description,
+        startTime: values.time?.[0]?.toISOString(),
+        endTime: values.time?.[1]?.toISOString(),
+      };
 
       if (editingContest) {
-        // Update
-        setContests(
-          contests.map((c) =>
-            c.id === editingContest.id
-              ? {
-                  ...c,
-                  name: values.name,
-                  description: values.description,
-                  start_time: startTime.toISOString(),
-                  end_time: endTime.toISOString(),
-                  updated_at: new Date().toISOString(),
-                }
-              : c
-          )
-        );
-        message.success("Cập nhật cuộc thi thành công");
+        updateMutation.mutate({ id: editingContest.id, payload });
       } else {
-        // Create
-        const newContest: Contest = {
-          id: Math.max(...contests.map((c) => c.id)) + 1,
-          name: values.name,
-          description: values.description,
-          start_time: startTime.toISOString(),
-          end_time: endTime.toISOString(),
-          created_by: 1,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        };
-        setContests([...contests, newContest]);
-        message.success("Tạo cuộc thi thành công");
+        createMutation.mutate(payload);
       }
-
-      setIsModalVisible(false);
-      form.resetFields();
-    });
+    } catch {
+      // validation errors already displayed
+    }
   };
 
-  const handleCancel = () => {
-    setIsModalVisible(false);
-    form.resetFields();
-  };
+  const modalSubmitting =
+    createMutation.isPending || updateMutation.isPending;
+
+  const dataSource = useMemo(() => contests ?? [], [contests]);
 
   return (
     <div>
@@ -213,8 +261,9 @@ const Contests: React.FC = () => {
       </div>
 
       <Table
+        loading={isLoading}
         columns={columns}
-        dataSource={contests}
+        dataSource={dataSource}
         rowKey="id"
         pagination={{ pageSize: 10 }}
         scroll={{ x: 1200 }}
@@ -223,8 +272,9 @@ const Contests: React.FC = () => {
       <Modal
         title={editingContest ? "Chỉnh sửa cuộc thi" : "Tạo cuộc thi mới"}
         open={isModalVisible}
-        onOk={handleOk}
-        onCancel={handleCancel}
+        onOk={handleSubmit}
+        okButtonProps={{ loading: modalSubmitting }}
+        onCancel={closeModal}
         width={600}
         okText={editingContest ? "Cập nhật" : "Tạo"}
         cancelText="Hủy"

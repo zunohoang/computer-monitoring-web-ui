@@ -9,21 +9,20 @@ import {
   Select,
   Input,
   message,
+  Spin,
+  Empty,
+  Space,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { EyeOutlined, CheckOutlined, WarningOutlined } from "@ant-design/icons";
-import {
-  mockViolations,
-  mockAttempts,
-  mockAlerts,
-  mockContestLabels,
-} from "../../data/mockData";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { fetchViolations, updateViolation } from "../../services/violationService";
 import type { Violation } from "../../types";
 
 const { TextArea } = Input;
 
 const Violations: React.FC = () => {
-  const [violations, setViolations] = useState<Violation[]>(mockViolations);
+  const queryClient = useQueryClient();
   const [selectedViolation, setSelectedViolation] = useState<Violation | null>(
     null
   );
@@ -32,17 +31,23 @@ const Violations: React.FC = () => {
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [filterSeverity, setFilterSeverity] = useState<string>("all");
 
-  const getStudentInfo = (attemptId: number) => {
-    const attempt = mockAttempts.find((a) => a.id === attemptId);
-    if (!attempt) return { std: "N/A", name: "N/A" };
-    const label = mockContestLabels.find((l) => l.std === attempt.std);
-    return { std: attempt.std, name: label?.full_name || "N/A" };
-  };
+  const violationsQuery = useQuery({
+    queryKey: ["violations"],
+    queryFn: fetchViolations,
+  });
 
-  const getAlertName = (alertId: number) => {
-    const alert = mockAlerts.find((a) => a.id === alertId);
-    return alert?.name || "N/A";
-  };
+  const handleMutation = useMutation({
+    mutationFn: (payload: { id: number; note?: string }) =>
+      updateViolation(payload.id, { handled: true, note: payload.note }),
+    onSuccess: () => {
+      message.success("Đã đánh dấu vi phạm là đã xử lý");
+      queryClient.invalidateQueries({ queryKey: ["violations"] });
+      setHandleModalVisible(false);
+    },
+    onError: (error: Error) => {
+      message.error(error.message);
+    },
+  });
 
   const columns: ColumnsType<Violation> = [
     {
@@ -53,29 +58,26 @@ const Violations: React.FC = () => {
     },
     {
       title: "Mã SV",
-      key: "std",
-      width: 100,
-      render: (_, record) => getStudentInfo(record.attempt_id).std,
+      dataIndex: "sbd",
+      key: "sbd",
+      width: 120,
+      render: (value?: number) => value ?? "N/A",
     },
     {
-      title: "Họ tên",
-      key: "student_name",
-      render: (_, record) => getStudentInfo(record.attempt_id).name,
-    },
-    {
-      title: "Loại vi phạm",
-      dataIndex: "alert_id",
-      key: "alert",
-      width: 200,
-      render: (alertId: number) => getAlertName(alertId),
+      title: "Cuộc thi",
+      dataIndex: "contestName",
+      key: "contestName",
       ellipsis: true,
+      width: 200,
+      render: (value?: string) => value || "Không xác định",
     },
     {
       title: "Mô tả",
       dataIndex: "text",
       key: "text",
-      width: 250,
+      width: 260,
       ellipsis: true,
+      render: (_, record) => record.text || record.note || "Không có mô tả",
     },
     {
       title: "Mức độ",
@@ -88,13 +90,16 @@ const Violations: React.FC = () => {
         { text: "Thấp", value: "low" },
       ],
       onFilter: (value, record) => record.severity === value,
-      render: (severity: string) => {
+      render: (severity?: string) => {
         const config = {
           high: { color: "red", text: "Cao" },
           medium: { color: "orange", text: "Trung bình" },
           low: { color: "blue", text: "Thấp" },
         };
-        const { color, text } = config[severity as keyof typeof config];
+        const { color, text } = config[severity as keyof typeof config] ?? {
+          color: "default",
+          text: "Không rõ",
+        };
         return <Tag color={color}>{text}</Tag>;
       },
     },
@@ -102,7 +107,7 @@ const Violations: React.FC = () => {
       title: "Trạng thái",
       dataIndex: "handled",
       key: "handled",
-      width: 120,
+      width: 140,
       filters: [
         { text: "Đã xử lý", value: true },
         { text: "Chưa xử lý", value: false },
@@ -119,17 +124,17 @@ const Violations: React.FC = () => {
     },
     {
       title: "Thời gian",
-      dataIndex: "created_at",
-      key: "created_at",
-      width: 160,
+      dataIndex: "createdAt",
+      key: "createdAt",
+      width: 180,
       render: (date: string) => new Date(date).toLocaleString("vi-VN"),
     },
     {
       title: "Thao tác",
       key: "action",
-      width: 180,
+      width: 200,
       render: (_, record) => (
-        <div style={{ display: "flex", gap: 8 }}>
+        <Space style={{ display: "flex", gap: 8 }}>
           <Button
             type="link"
             icon={<EyeOutlined />}
@@ -146,7 +151,7 @@ const Violations: React.FC = () => {
               Xử lý
             </Button>
           )}
-        </div>
+        </Space>
       ),
     },
   ];
@@ -161,37 +166,23 @@ const Violations: React.FC = () => {
     setHandleModalVisible(true);
   };
 
-  const confirmHandle = () => {
+  const confirmHandle = (values: { note?: string }) => {
     if (selectedViolation) {
-      setViolations(
-        violations.map((v) =>
-          v.id === selectedViolation.id
-            ? {
-                ...v,
-                handled: true,
-                handled_at: new Date().toISOString(),
-                handled_by: 1,
-                updated_at: new Date().toISOString(),
-              }
-            : v
-        )
-      );
-      message.success("Đã đánh dấu vi phạm là đã xử lý");
-      setHandleModalVisible(false);
+      handleMutation.mutate({ id: selectedViolation.id, note: values.note });
     }
   };
 
-  const filteredViolations = violations.filter((v) => {
+  const filteredViolations = (violationsQuery.data ?? []).filter((v) => {
     if (filterStatus !== "all" && v.handled.toString() !== filterStatus)
       return false;
     if (filterSeverity !== "all" && v.severity !== filterSeverity) return false;
     return true;
   });
 
-  const unhandledCount = violations.filter((v) => !v.handled).length;
-  const highSeverityCount = violations.filter(
-    (v) => v.severity === "high"
-  ).length;
+  const unhandledCount =
+    violationsQuery.data?.filter((v) => !v.handled).length ?? 0;
+  const highSeverityCount =
+    violationsQuery.data?.filter((v) => v.severity === "high").length ?? 0;
 
   return (
     <div>
@@ -202,10 +193,10 @@ const Violations: React.FC = () => {
           marginBottom: 16,
           display: "flex",
           gap: 16,
-          alignItems: "center",
+          flexWrap: "wrap",
         }}
       >
-        <Card style={{ flex: 1 }}>
+        <Card style={{ flex: 1, minWidth: 180 }}>
           <div style={{ textAlign: "center" }}>
             <div style={{ fontSize: 16 }}>Chưa xử lý</div>
             <div style={{ fontSize: 32, fontWeight: "bold", color: "#ff4d4f" }}>
@@ -213,7 +204,7 @@ const Violations: React.FC = () => {
             </div>
           </div>
         </Card>
-        <Card style={{ flex: 1 }}>
+        <Card style={{ flex: 1, minWidth: 180 }}>
           <div style={{ textAlign: "center" }}>
             <div style={{ fontSize: 16 }}>Mức độ cao</div>
             <div style={{ fontSize: 32, fontWeight: "bold", color: "#faad14" }}>
@@ -221,11 +212,11 @@ const Violations: React.FC = () => {
             </div>
           </div>
         </Card>
-        <Card style={{ flex: 1 }}>
+        <Card style={{ flex: 1, minWidth: 180 }}>
           <div style={{ textAlign: "center" }}>
             <div style={{ fontSize: 16 }}>Tổng vi phạm</div>
             <div style={{ fontSize: 32, fontWeight: "bold", color: "#1890ff" }}>
-              {violations.length}
+              {violationsQuery.data?.length ?? 0}
             </div>
           </div>
         </Card>
@@ -256,13 +247,28 @@ const Violations: React.FC = () => {
           </Select>
         </div>
 
-        <Table
-          columns={columns}
-          dataSource={filteredViolations}
-          rowKey="id"
-          pagination={{ pageSize: 10 }}
-          scroll={{ x: 1200 }}
-        />
+        {violationsQuery.isLoading ? (
+          <div
+            style={{
+              minHeight: 160,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Spin tip="Đang tải danh sách vi phạm..." />
+          </div>
+        ) : filteredViolations.length ? (
+          <Table
+            columns={columns}
+            dataSource={filteredViolations}
+            rowKey="id"
+            pagination={{ pageSize: 10 }}
+            scroll={{ x: 1200 }}
+          />
+        ) : (
+          <Empty description="Không có vi phạm nào phù hợp" />
+        )}
       </Card>
 
       <Modal
@@ -282,16 +288,13 @@ const Violations: React.FC = () => {
               {selectedViolation.id}
             </Descriptions.Item>
             <Descriptions.Item label="Mã sinh viên">
-              {getStudentInfo(selectedViolation.attempt_id).std}
+              {selectedViolation.sbd || "N/A"}
             </Descriptions.Item>
-            <Descriptions.Item label="Họ tên" span={2}>
-              {getStudentInfo(selectedViolation.attempt_id).name}
-            </Descriptions.Item>
-            <Descriptions.Item label="Loại vi phạm" span={2}>
-              {getAlertName(selectedViolation.alert_id)}
+            <Descriptions.Item label="Cuộc thi" span={2}>
+              {selectedViolation.contestName || "Không xác định"}
             </Descriptions.Item>
             <Descriptions.Item label="Mô tả" span={2}>
-              {selectedViolation.text}
+              {selectedViolation.text || selectedViolation.note || "Không có"}
             </Descriptions.Item>
             <Descriptions.Item label="Mức độ">
               <Tag
@@ -316,20 +319,12 @@ const Violations: React.FC = () => {
               </Tag>
             </Descriptions.Item>
             <Descriptions.Item label="Thời gian phát hiện" span={2}>
-              {new Date(selectedViolation.created_at).toLocaleString("vi-VN")}
-            </Descriptions.Item>
-            <Descriptions.Item label="Thời gian bắt đầu">
-              {new Date(selectedViolation.log_start_time).toLocaleString(
-                "vi-VN"
-              )}
-            </Descriptions.Item>
-            <Descriptions.Item label="Thời gian kết thúc">
-              {new Date(selectedViolation.log_end_time).toLocaleString("vi-VN")}
+              {new Date(selectedViolation.createdAt).toLocaleString("vi-VN")}
             </Descriptions.Item>
             {selectedViolation.handled && (
               <Descriptions.Item label="Thời gian xử lý" span={2}>
-                {selectedViolation.handled_at
-                  ? new Date(selectedViolation.handled_at).toLocaleString(
+                {selectedViolation.handledAt
+                  ? new Date(selectedViolation.handledAt).toLocaleString(
                       "vi-VN"
                     )
                   : "N/A"}
@@ -342,7 +337,10 @@ const Violations: React.FC = () => {
       <Modal
         title="Xử lý vi phạm"
         open={handleModalVisible}
-        onOk={confirmHandle}
+        confirmLoading={handleMutation.isPending}
+        onOk={() =>
+          confirmHandle({ note: selectedViolation?.note || undefined })
+        }
         onCancel={() => setHandleModalVisible(false)}
         okText="Xác nhận"
         cancelText="Hủy"
@@ -352,6 +350,15 @@ const Violations: React.FC = () => {
           rows={4}
           placeholder="Ghi chú (tùy chọn)"
           style={{ marginTop: 16 }}
+          defaultValue={selectedViolation?.note}
+          onChange={(e) => {
+            if (selectedViolation) {
+              setSelectedViolation({
+                ...selectedViolation,
+                note: e.target.value,
+              });
+            }
+          }}
         />
       </Modal>
     </div>

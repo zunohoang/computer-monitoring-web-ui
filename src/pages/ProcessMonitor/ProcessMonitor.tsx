@@ -19,10 +19,13 @@ const ProcessMonitor: React.FC = () => {
 
   const getStudentInfo = (attemptId: number) => {
     const attempt = mockAttempts.find((a) => a.id === attemptId);
-    if (!attempt) return { std: "N/A", name: "N/A" };
-    const label = mockContestLabels.find((l) => l.std === attempt.std);
-    return { std: attempt.std, name: label?.full_name || "N/A" };
+    if (!attempt) return { sbd: "N/A", name: "N/A" };
+    const label = mockContestLabels.find((l) => l.sbd === attempt.sbd);
+    return { sbd: attempt.sbd, name: label?.fullName || "N/A" };
   };
+
+  const formatDateTime = (value?: string) =>
+    value ? new Date(value).toLocaleString("vi-VN") : "-";
 
   const columns: ColumnsType<Process> = [
     {
@@ -48,25 +51,25 @@ const ProcessMonitor: React.FC = () => {
       title: "Mã SV",
       key: "std",
       width: 100,
-      render: (_, record) => getStudentInfo(record.attempt_id).std,
+      render: (_, record) => getStudentInfo(record.attemptId).sbd,
     },
     {
       title: "Họ tên",
       key: "student_name",
       width: 180,
-      render: (_, record) => getStudentInfo(record.attempt_id).name,
+      render: (_, record) => getStudentInfo(record.attemptId).name,
     },
     {
       title: "Thời gian bắt đầu",
-      dataIndex: "start_time",
-      key: "start_time",
+      dataIndex: "startTime",
+      key: "startTime",
       width: 160,
       render: (date: string) => new Date(date).toLocaleString("vi-VN"),
     },
     {
       title: "Thời gian kết thúc",
-      dataIndex: "end_time",
-      key: "end_time",
+      dataIndex: "endTime",
+      key: "endTime",
       width: 160,
       render: (date: string) =>
         date ? new Date(date).toLocaleString("vi-VN") : "-",
@@ -105,9 +108,12 @@ const ProcessMonitor: React.FC = () => {
     setDetailModalVisible(true);
   };
 
-  const getProcessDuration = (start: string, end: string) => {
+  const getProcessDuration = (start?: string, end?: string) => {
+    if (!start) {
+      return "N/A";
+    }
     const startTime = new Date(start).getTime();
-    const endTime = end ? new Date(end).getTime() : new Date().getTime();
+    const endTime = end ? new Date(end).getTime() : Date.now();
     const duration = Math.floor((endTime - startTime) / 1000);
 
     const hours = Math.floor(duration / 3600);
@@ -162,7 +168,7 @@ const ProcessMonitor: React.FC = () => {
                 <strong>{selectedProcess.name}</strong>
               </Descriptions.Item>
               <Descriptions.Item label="Parent ID">
-                {selectedProcess.parent_id || "Root"}
+                {selectedProcess.parentId || "Root"}
               </Descriptions.Item>
               <Descriptions.Item label="Trạng thái">
                 <Tag
@@ -176,23 +182,23 @@ const ProcessMonitor: React.FC = () => {
                 </Tag>
               </Descriptions.Item>
               <Descriptions.Item label="Mã sinh viên">
-                {getStudentInfo(selectedProcess.attempt_id).std}
+                {getStudentInfo(selectedProcess.attemptId).sbd}
               </Descriptions.Item>
               <Descriptions.Item label="Họ tên">
-                {getStudentInfo(selectedProcess.attempt_id).name}
+                {getStudentInfo(selectedProcess.attemptId).name}
               </Descriptions.Item>
               <Descriptions.Item label="Thời gian bắt đầu" span={2}>
-                {new Date(selectedProcess.start_time).toLocaleString("vi-VN")}
+                {formatDateTime(selectedProcess.startTime)}
               </Descriptions.Item>
               <Descriptions.Item label="Thời gian kết thúc" span={2}>
-                {selectedProcess.end_time
-                  ? new Date(selectedProcess.end_time).toLocaleString("vi-VN")
+                {selectedProcess.endTime
+                  ? formatDateTime(selectedProcess.endTime)
                   : "Đang chạy"}
               </Descriptions.Item>
               <Descriptions.Item label="Thời gian chạy" span={2}>
                 {getProcessDuration(
-                  selectedProcess.start_time,
-                  selectedProcess.end_time
+                  selectedProcess.startTime,
+                  selectedProcess.endTime
                 )}
               </Descriptions.Item>
             </Descriptions>
@@ -206,22 +212,18 @@ const ProcessMonitor: React.FC = () => {
                       <>
                         <strong>Tiến trình bắt đầu</strong>
                         <br />
-                        {new Date(selectedProcess.start_time).toLocaleString(
-                          "vi-VN"
-                        )}
+                    {formatDateTime(selectedProcess.startTime)}
                       </>
                     ),
                   },
-                  selectedProcess.end_time
+                  selectedProcess.endTime
                     ? {
                         color: "red",
                         children: (
                           <>
                             <strong>Tiến trình kết thúc</strong>
                             <br />
-                            {new Date(selectedProcess.end_time).toLocaleString(
-                              "vi-VN"
-                            )}
+                        {formatDateTime(selectedProcess.endTime)}
                           </>
                         ),
                       }

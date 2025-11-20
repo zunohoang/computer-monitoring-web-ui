@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import {
   Table,
   Button,
@@ -11,6 +11,8 @@ import {
   Col,
   Statistic,
   Select,
+  Spin,
+  Empty,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
@@ -18,70 +20,75 @@ import {
   CloseOutlined,
   ClockCircleOutlined,
 } from "@ant-design/icons";
-import {
-  mockAttempts,
-  mockRooms,
-  mockContests,
-  mockContestLabels,
-} from "../../data/mockData";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { fetchContests } from "../../services/contestService";
+import { fetchRoomsByContestId } from "../../services/roomService";
+import { fetchAttemptsByRoom, updateAttemptStatus } from "../../services/attemptService";
 import type { Attempt } from "../../types";
 
 const Approvals: React.FC = () => {
-  const [attempts, setAttempts] = useState<Attempt[]>(mockAttempts);
-  const [filterStatus, setFilterStatus] = useState<string>("all");
+  const queryClient = useQueryClient();
+  const { data: contests } = useQuery({
+    queryKey: ["contests"],
+    queryFn: fetchContests,
+  });
+  const [selectedContest, setSelectedContest] = React.useState<number | null>(
+    null
+  );
+  const [selectedRoom, setSelectedRoom] = React.useState<number | null>(null);
+  const [filterStatus, setFilterStatus] = React.useState<string>("all");
 
-  const getStudentName = (std: number) => {
-    const label = mockContestLabels.find((l) => l.std === std);
-    return label?.full_name || "N/A";
-  };
+  React.useEffect(() => {
+    if (!contests || !contests.length) return;
+    if (!selectedContest) {
+      setSelectedContest(contests[0].id);
+    }
+  }, [contests, selectedContest]);
 
-  const getRoomName = (roomId: number) => {
-    const room = mockRooms.find((r) => r.id === roomId);
-    return room?.access_code || "N/A";
-  };
+  const roomsQuery = useQuery({
+    queryKey: ["rooms", "contest", selectedContest],
+    queryFn: () => fetchRoomsByContestId(selectedContest!),
+    enabled: Boolean(selectedContest),
+  });
 
-  const getContestName = (roomId: number) => {
-    const room = mockRooms.find((r) => r.id === roomId);
-    const contest = mockContests.find((c) => c.id === room?.contest_id);
-    return contest?.name || "N/A";
-  };
+  React.useEffect(() => {
+    if (!roomsQuery.data?.length) {
+      setSelectedRoom(null);
+      return;
+    }
+    if (!selectedRoom) {
+      setSelectedRoom(roomsQuery.data[0].id);
+    }
+  }, [roomsQuery.data, selectedRoom]);
 
-  const handleApprove = (record: Attempt) => {
+  const attemptsQuery = useQuery({
+    queryKey: ["attempts", "room", selectedRoom],
+    queryFn: () => fetchAttemptsByRoom(selectedRoom!),
+    enabled: Boolean(selectedRoom),
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: ({ id, status }: { id: number; status: string }) =>
+      updateAttemptStatus(id, status),
+    onSuccess: () => {
+      message.success("Cập nhật trạng thái thành công");
+      queryClient.invalidateQueries({ queryKey: ["attempts", "room"] });
+    },
+    onError: (error: Error) => {
+      message.error(error.message);
+    },
+  });
+
+  const handleChangeStatus = (record: Attempt, status: string) => {
     Modal.confirm({
-      title: "Xác nhận duyệt",
-      content: `Bạn có chắc chắn muốn duyệt thí sinh ${getStudentName(
-        record.std
-      )} vào phòng ${getRoomName(record.room_id)}?`,
-      okText: "Duyệt",
+      title: status === "approved" ? "Xác nhận duyệt" : "Xác nhận từ chối",
+      content: `Bạn có chắc chắn muốn ${
+        status === "approved" ? "duyệt" : "từ chối"
+      } thí sinh ${record.fullName ?? record.sbd}?`,
+      okText: status === "approved" ? "Duyệt" : "Từ chối",
+      okType: status === "approved" ? "primary" : "danger",
       cancelText: "Hủy",
-      onOk: () => {
-        setAttempts(
-          attempts.map((a) =>
-            a.id === record.id ? { ...a, approval_status: "approved" } : a
-          )
-        );
-        message.success("Đã duyệt thí sinh thành công");
-      },
-    });
-  };
-
-  const handleReject = (record: Attempt) => {
-    Modal.confirm({
-      title: "Xác nhận từ chối",
-      content: `Bạn có chắc chắn muốn từ chối thí sinh ${getStudentName(
-        record.std
-      )}?`,
-      okText: "Từ chối",
-      okType: "danger",
-      cancelText: "Hủy",
-      onOk: () => {
-        setAttempts(
-          attempts.map((a) =>
-            a.id === record.id ? { ...a, approval_status: "rejected" } : a
-          )
-        );
-        message.warning("Đã từ chối thí sinh");
-      },
+      onOk: () => statusMutation.mutate({ id: record.id, status }),
     });
   };
 
@@ -94,51 +101,46 @@ const Approvals: React.FC = () => {
     },
     {
       title: "Mã SV",
-      dataIndex: "std",
-      key: "std",
+      dataIndex: "sbd",
+      key: "sbd",
       width: 100,
     },
     {
       title: "Họ tên",
-      dataIndex: "std",
-      key: "student_name",
-      width: 180,
-      render: (std: number) => getStudentName(std),
-    },
-    {
-      title: "Cuộc thi",
-      dataIndex: "room_id",
-      key: "contest",
+      dataIndex: "fullName",
+      key: "fullName",
       width: 200,
-      render: (roomId: number) => getContestName(roomId),
       ellipsis: true,
+      render: (value?: string) => value || "N/A",
     },
     {
       title: "Phòng thi",
-      dataIndex: "room_id",
+      dataIndex: "roomAccessCode",
       key: "room",
-      width: 120,
-      render: (roomId: number) => getRoomName(roomId),
+      width: 140,
+      render: (value?: string) => value || "-",
     },
     {
       title: "Vị trí",
       dataIndex: "location",
       key: "location",
-      width: 80,
+      width: 120,
+      render: (value?: string) => value || "-",
     },
     {
       title: "Thời gian đăng ký",
-      dataIndex: "rs_ct",
-      key: "rs_ct",
+      dataIndex: "rsCt",
+      key: "rsCt",
       width: 160,
-      render: (date: string) => new Date(date).toLocaleString("vi-VN"),
+      render: (date?: string) =>
+        date ? new Date(date).toLocaleString("vi-VN") : "-",
     },
     {
       title: "Trạng thái duyệt",
-      dataIndex: "approval_status",
-      key: "approval_status",
-      width: 140,
-      render: (status: string) => {
+      dataIndex: "approvalStatus",
+      key: "approvalStatus",
+      width: 160,
+      render: (status?: string) => {
         const config = {
           pending: {
             color: "orange",
@@ -156,7 +158,10 @@ const Approvals: React.FC = () => {
             icon: <CloseOutlined />,
           },
         };
-        const { color, text, icon } = config[status as keyof typeof config];
+        const { color, text, icon } = config[status as keyof typeof config] ?? {
+          color: "default",
+          text: "Không xác định",
+        };
         return (
           <Tag color={color} icon={icon}>
             {text}
@@ -167,17 +172,18 @@ const Approvals: React.FC = () => {
     {
       title: "Thao tác",
       key: "action",
-      width: 200,
+      width: 220,
       fixed: "right",
       render: (_, record) => (
         <Space size="small">
-          {record.approval_status === "pending" && (
+          {record.approvalStatus === "pending" ? (
             <>
               <Button
                 type="primary"
                 size="small"
                 icon={<CheckOutlined />}
-                onClick={() => handleApprove(record)}
+                loading={statusMutation.isPending}
+                onClick={() => handleChangeStatus(record, "approved")}
               >
                 Duyệt
               </Button>
@@ -185,15 +191,15 @@ const Approvals: React.FC = () => {
                 danger
                 size="small"
                 icon={<CloseOutlined />}
-                onClick={() => handleReject(record)}
+                loading={statusMutation.isPending}
+                onClick={() => handleChangeStatus(record, "rejected")}
               >
                 Từ chối
               </Button>
             </>
-          )}
-          {record.approval_status !== "pending" && (
+          ) : (
             <Tag>
-              {record.approval_status === "approved"
+              {record.approvalStatus === "approved"
                 ? "Đã duyệt"
                 : "Đã từ chối"}
             </Tag>
@@ -203,24 +209,76 @@ const Approvals: React.FC = () => {
     },
   ];
 
-  const pendingCount = attempts.filter(
-    (a) => a.approval_status === "pending"
-  ).length;
-  const approvedCount = attempts.filter(
-    (a) => a.approval_status === "approved"
-  ).length;
-  const rejectedCount = attempts.filter(
-    (a) => a.approval_status === "rejected"
-  ).length;
+  const attempts = React.useMemo(() => {
+    if (!attemptsQuery.data) return [];
+    if (filterStatus === "all") return attemptsQuery.data;
+    return attemptsQuery.data.filter(
+      (attempt) => attempt.approvalStatus === filterStatus
+    );
+  }, [attemptsQuery.data, filterStatus]);
 
-  const filteredAttempts = attempts.filter((a) => {
-    if (filterStatus === "all") return true;
-    return a.approval_status === filterStatus;
-  });
+  const pendingCount =
+    attemptsQuery.data?.filter((a) => a.approvalStatus === "pending").length ??
+    0;
+  const approvedCount =
+    attemptsQuery.data?.filter((a) => a.approvalStatus === "approved").length ??
+    0;
+  const rejectedCount =
+    attemptsQuery.data?.filter((a) => a.approvalStatus === "rejected").length ??
+    0;
 
   return (
     <div>
       <h1 style={{ marginBottom: 24 }}>Duyệt Thí sinh</h1>
+
+      <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
+        <Col xs={24} md={8}>
+          <Card>
+            <div style={{ marginBottom: 8, color: "#888" }}>Chọn cuộc thi</div>
+            <Select
+              style={{ width: "100%" }}
+              placeholder="Chọn cuộc thi"
+              value={selectedContest ?? undefined}
+              onChange={(value) => {
+                setSelectedContest(value);
+                setSelectedRoom(null);
+              }}
+              options={contests?.map((contest) => ({
+                label: contest.name,
+                value: contest.id,
+              }))}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} md={8}>
+          <Card>
+            <div style={{ marginBottom: 8, color: "#888" }}>Chọn phòng thi</div>
+            <Select
+              style={{ width: "100%" }}
+              placeholder="Chọn phòng thi"
+              loading={roomsQuery.isLoading}
+              value={selectedRoom ?? undefined}
+              onChange={setSelectedRoom}
+              options={roomsQuery.data?.map((room) => ({
+                label: `${room.accessCode || "Room"} (Sức chứa ${
+                  room.capacity ?? "-"
+                })`,
+                value: room.id,
+              }))}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} md={8}>
+          <Card>
+            <Statistic
+              title="Thông tin"
+              value={
+                selectedRoom ? "Đang xem danh sách phòng đã chọn" : "Chưa chọn phòng"
+              }
+            />
+          </Card>
+        </Col>
+      </Row>
 
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
         <Col xs={24} sm={8}>
@@ -273,13 +331,28 @@ const Approvals: React.FC = () => {
           </Space>
         </div>
 
-        <Table
-          columns={columns}
-          dataSource={filteredAttempts}
-          rowKey="id"
-          pagination={{ pageSize: 10 }}
-          scroll={{ x: 1200 }}
-        />
+        {attemptsQuery.isLoading ? (
+          <div
+            style={{
+              minHeight: 160,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Spin tip="Đang tải danh sách thí sinh..." />
+          </div>
+        ) : attempts.length ? (
+          <Table
+            columns={columns}
+            dataSource={attempts}
+            rowKey="id"
+            pagination={{ pageSize: 10 }}
+            scroll={{ x: 1200 }}
+          />
+        ) : (
+          <Empty description="Chưa có thí sinh trong phòng thi" />
+        )}
       </Card>
     </div>
   );

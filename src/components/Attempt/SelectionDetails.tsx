@@ -43,7 +43,7 @@ const SelectionDetails: React.FC<SelectionDetailsProps> = ({ row, state }) => {
           <div>Started: {formatTime(process.startTs)}</div>
           <div>
             Ended:{" "}
-            {process.data.end_time ? formatTime(process.endTs) : "Running"}
+            {process.data.endTime ? formatTime(process.endTs) : "Running"}
           </div>
         </>
       ) : (

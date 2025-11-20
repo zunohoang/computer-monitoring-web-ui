@@ -17,6 +17,7 @@ import {
   //   CheckCircleOutlined,
 } from "@ant-design/icons";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
+import { useAuth } from "../../contexts/AuthContext";
 
 const { Header, Content, Sider } = Layout;
 
@@ -27,6 +28,7 @@ const MainLayout: React.FC = () => {
   } = theme.useToken();
   const navigate = useNavigate();
   const location = useLocation();
+  const { user, logout } = useAuth();
 
   const menuItems: MenuProps["items"] = [
     {
@@ -104,6 +106,16 @@ const MainLayout: React.FC = () => {
     navigate(key);
   };
 
+  const handleUserMenuClick = ({ key }: { key: string }) => {
+    if (key === "logout") {
+      logout();
+      return;
+    }
+    if (key === "profile") {
+      navigate("/settings");
+    }
+  };
+
   return (
     <Layout style={{ minHeight: "100vh" }}>
       <Sider collapsible collapsed={collapsed} onCollapse={setCollapsed}>
@@ -142,7 +154,10 @@ const MainLayout: React.FC = () => {
           <div style={{ fontSize: 18, fontWeight: 500 }}>
             Hệ thống Giám sát Thi Trực tuyến
           </div>
-          <Dropdown menu={{ items: userMenuItems }} placement="bottomRight">
+          <Dropdown
+            menu={{ items: userMenuItems, onClick: handleUserMenuClick }}
+            placement="bottomRight"
+          >
             <div
               style={{
                 cursor: "pointer",
@@ -152,7 +167,7 @@ const MainLayout: React.FC = () => {
               }}
             >
               <Avatar icon={<UserOutlined />} />
-              <span>Admin</span>
+              <span>{user?.fullName || user?.username || "Admin"}</span>
             </div>
           </Dropdown>
         </Header>

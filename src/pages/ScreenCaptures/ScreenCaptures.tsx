@@ -4,41 +4,47 @@ import {
   Image,
   Row,
   Col,
-  Select,
   Button,
   Space,
   Tag,
   Modal,
   Descriptions,
+  InputNumber,
+  Spin,
+  Empty,
 } from "antd";
 import {
   EyeOutlined,
   DownloadOutlined,
-  DeleteOutlined,
   PictureOutlined,
 } from "@ant-design/icons";
-import { mockImages } from "../../data/mockData";
-import type { Image as ImageType } from "../../types";
+import { useQuery } from "@tanstack/react-query";
+import { fetchAttemptScreenshots } from "../../services/uploadService";
+import type { ScreenshotInfo } from "../../types";
 
 const ScreenCaptures: React.FC = () => {
-  const [selectedImage, setSelectedImage] = useState<ImageType | null>(null);
+  const [selectedImage, setSelectedImage] = useState<ScreenshotInfo | null>(
+    null
+  );
   const [detailModalVisible, setDetailModalVisible] = useState(false);
-  const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [attemptId, setAttemptId] = useState<number | undefined>();
+  const [submittedAttemptId, setSubmittedAttemptId] = useState<
+    number | undefined
+  >(undefined);
 
-  const handleViewDetail = (image: ImageType) => {
+  const screenshotsQuery = useQuery({
+    queryKey: ["screenshots", submittedAttemptId],
+    queryFn: () =>
+      fetchAttemptScreenshots(submittedAttemptId as number, 1, 24),
+    enabled: Boolean(submittedAttemptId),
+  });
+
+  const handleViewDetail = (image: ScreenshotInfo) => {
     setSelectedImage(image);
     setDetailModalVisible(true);
   };
 
-  const filteredImages = mockImages.filter((img) => {
-    if (filterStatus !== "all" && img.status !== filterStatus) return false;
-    return true;
-  });
-
-  // Mock image placeholder
-  const getImagePlaceholder = (id: number) => {
-    return `https://via.placeholder.com/400x300/1890ff/ffffff?text=Screenshot+${id}`;
-  };
+  const images = screenshotsQuery.data?.screenshots ?? [];
 
   return (
     <div>
@@ -48,106 +54,110 @@ const ScreenCaptures: React.FC = () => {
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
+          flexWrap: "wrap",
+          gap: 12,
         }}
       >
         <h1>Ảnh chụp Màn hình</h1>
         <Space>
-          <Select
-            style={{ width: 200 }}
-            placeholder="Lọc theo trạng thái"
-            value={filterStatus}
-            onChange={setFilterStatus}
+          <InputNumber
+            placeholder="Nhập Attempt ID"
+            min={1}
+            value={attemptId}
+            onChange={(value) => setAttemptId(value ?? undefined)}
+          />
+          <Button
+            type="primary"
+            icon={<PictureOutlined />}
+            disabled={!attemptId}
+            onClick={() => setSubmittedAttemptId(attemptId)}
           >
-            <Select.Option value="all">Tất cả</Select.Option>
-            <Select.Option value="active">Đang hoạt động</Select.Option>
-            <Select.Option value="deleted">Đã xóa</Select.Option>
-          </Select>
+            Tải ảnh
+          </Button>
         </Space>
       </div>
 
-      <div style={{ marginBottom: 16 }}>
-        <Card size="small">
-          <Space>
-            <Tag color="blue" icon={<PictureOutlined />}>
-              Tổng: {mockImages.length}
-            </Tag>
-            <Tag color="green">
-              Hoạt động:{" "}
-              {mockImages.filter((i) => i.status === "active").length}
-            </Tag>
-            <Tag color="red">
-              Đã xóa: {mockImages.filter((i) => i.status === "deleted").length}
-            </Tag>
-          </Space>
-        </Card>
-      </div>
+      <Card size="small" style={{ marginBottom: 16 }}>
+        <Space>
+          <Tag color="blue" icon={<PictureOutlined />}>
+            Tổng: {screenshotsQuery.data?.totalCount ?? 0}
+          </Tag>
+          {submittedAttemptId && (
+            <Tag>Attempt: {submittedAttemptId}</Tag>
+          )}
+        </Space>
+      </Card>
 
-      <Row gutter={[16, 16]}>
-        {filteredImages.map((image) => (
-          <Col xs={24} sm={12} md={8} lg={6} key={image.id}>
-            <Card
-              hoverable
-              cover={
-                <div style={{ position: "relative" }}>
-                  <Image
-                    alt={image.text}
-                    src={getImagePlaceholder(image.id)}
-                    preview={false}
-                    style={{ height: 200, objectFit: "cover" }}
-                  />
-                  <Tag
-                    color={image.status === "active" ? "green" : "red"}
-                    style={{ position: "absolute", top: 8, right: 8 }}
-                  >
-                    {image.status === "active" ? "Hoạt động" : "Đã xóa"}
-                  </Tag>
-                </div>
-              }
-              actions={[
-                <Button
-                  type="text"
-                  icon={<EyeOutlined />}
-                  onClick={() => handleViewDetail(image)}
+      {screenshotsQuery.isLoading ? (
+        <div
+          style={{
+            minHeight: 200,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Spin tip="Đang tải ảnh..." />
+        </div>
+      ) : submittedAttemptId ? (
+        images.length ? (
+          <Row gutter={[16, 16]}>
+            {images.map((image) => (
+              <Col xs={24} sm={12} md={8} lg={6} key={image.id}>
+                <Card
+                  hoverable
+                  cover={
+                    <Image
+                      alt={`Screenshot ${image.id}`}
+                      src={image.imageUrl}
+                      preview={false}
+                      style={{ height: 200, objectFit: "cover" }}
+                    />
+                  }
+                  actions={[
+                    <Button
+                      type="text"
+                      icon={<EyeOutlined />}
+                      onClick={() => handleViewDetail(image)}
+                    >
+                      Xem
+                    </Button>,
+                    <Button
+                      type="text"
+                      icon={<DownloadOutlined />}
+                      onClick={() => window.open(image.imageUrl, "_blank")}
+                    >
+                      Tải
+                    </Button>,
+                  ]}
                 >
-                  Xem
-                </Button>,
-                <Button type="text" icon={<DownloadOutlined />}>
-                  Tải
-                </Button>,
-                <Button type="text" danger icon={<DeleteOutlined />}>
-                  Xóa
-                </Button>,
-              ]}
-            >
-              <Card.Meta
-                title={
-                  <div
-                    style={{
-                      fontSize: 12,
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                    }}
-                  >
-                    {image.text}
-                  </div>
-                }
-                description={
-                  <div style={{ fontSize: 12 }}>
-                    {new Date(image.created_at).toLocaleString("vi-VN")}
-                  </div>
-                }
-              />
-            </Card>
-          </Col>
-        ))}
-      </Row>
+                  <Card.Meta
+                    title={`Ảnh #${image.id}`}
+                    description={new Date(image.createdAt).toLocaleString(
+                      "vi-VN"
+                    )}
+                  />
+                </Card>
+              </Col>
+            ))}
+          </Row>
+        ) : (
+          <Empty description="Chưa có ảnh chụp cho Attempt này" />
+        )
+      ) : (
+        <Empty description="Nhập Attempt ID để xem ảnh chụp" />
+      )}
 
       <Modal
         title="Chi tiết Ảnh chụp"
         open={detailModalVisible}
         onCancel={() => setDetailModalVisible(false)}
         footer={[
-          <Button key="download" icon={<DownloadOutlined />}>
+          <Button
+            key="download"
+            icon={<DownloadOutlined />}
+            onClick={() => selectedImage && window.open(selectedImage.imageUrl)}
+          >
             Tải xuống
           </Button>,
           <Button key="close" onClick={() => setDetailModalVisible(false)}>
@@ -160,8 +170,8 @@ const ScreenCaptures: React.FC = () => {
           <div>
             <div style={{ marginBottom: 16, textAlign: "center" }}>
               <Image
-                src={getImagePlaceholder(selectedImage.id)}
-                alt={selectedImage.text}
+                src={selectedImage.imageUrl}
+                alt={`Screenshot ${selectedImage.id}`}
                 style={{ maxWidth: "100%" }}
               />
             </div>
@@ -170,32 +180,14 @@ const ScreenCaptures: React.FC = () => {
               <Descriptions.Item label="ID">
                 {selectedImage.id}
               </Descriptions.Item>
-              <Descriptions.Item label="Tên file">
-                {selectedImage.text}
-              </Descriptions.Item>
-              <Descriptions.Item label="Trạng thái">
-                <Tag
-                  color={selectedImage.status === "active" ? "green" : "red"}
-                >
-                  {selectedImage.status === "active" ? "Hoạt động" : "Đã xóa"}
-                </Tag>
+              <Descriptions.Item label="Attempt ID">
+                {selectedImage.attemptId}
               </Descriptions.Item>
               <Descriptions.Item label="Thời gian chụp">
-                {new Date(selectedImage.created_at).toLocaleString("vi-VN")}
+                {new Date(selectedImage.createdAt).toLocaleString("vi-VN")}
               </Descriptions.Item>
-              <Descriptions.Item label="Metadata" span={2}>
-                {selectedImage.meta && (
-                  <pre
-                    style={{
-                      background: "#f5f5f5",
-                      padding: 8,
-                      borderRadius: 4,
-                      margin: 0,
-                    }}
-                  >
-                    {JSON.stringify(JSON.parse(selectedImage.meta), null, 2)}
-                  </pre>
-                )}
+              <Descriptions.Item label="Kích thước">
+                {selectedImage.fileSize ?? "Không rõ"}
               </Descriptions.Item>
             </Descriptions>
           </div>

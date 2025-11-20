@@ -123,8 +123,8 @@ const Settings: React.FC = () => {
     },
     {
       title: "Họ tên",
-      dataIndex: "full_name",
-      key: "full_name",
+      dataIndex: "fullName",
+      key: "fullName",
     },
     {
       title: "Email",
@@ -136,8 +136,8 @@ const Settings: React.FC = () => {
       dataIndex: "role",
       key: "role",
       render: (role: string) => (
-        <Tag color={role === "admin" ? "red" : "blue"}>
-          {role === "admin" ? "Quản trị viên" : "Giám thị"}
+        <Tag color={role === "ADMIN" ? "red" : "blue"}>
+          {role === "ADMIN" ? "Quản trị viên" : "Giám thị"}
         </Tag>
       ),
     },

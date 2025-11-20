@@ -19,7 +19,7 @@ const Messages: React.FC = () => {
   const getRoomName = (roomId: number) => {
     if (roomId === 0) return "Tất cả";
     const room = mockRooms.find((r) => r.id === roomId);
-    return room?.access_code || "N/A";
+    return room?.accessCode || "N/A";
   };
 
   const getContestName = (contextId: number) => {
@@ -29,7 +29,7 @@ const Messages: React.FC = () => {
 
   const getSenderName = (userId: number) => {
     const user = mockUsers.find((u) => u.id === userId);
-    return user?.full_name || "Hệ thống";
+    return user?.fullName || "Hệ thống";
   };
 
   const columns: ColumnsType<Message> = [
@@ -70,14 +70,14 @@ const Messages: React.FC = () => {
     },
     {
       title: "Phòng",
-      dataIndex: "room_id",
+      dataIndex: "roomId",
       key: "room",
       width: 100,
       render: (roomId: number) => getRoomName(roomId),
     },
     {
       title: "Cuộc thi",
-      dataIndex: "context_id",
+      dataIndex: "contextId",
       key: "contest",
       width: 180,
       render: (contextId: number) => getContestName(contextId),
@@ -85,15 +85,15 @@ const Messages: React.FC = () => {
     },
     {
       title: "Người gửi",
-      dataIndex: "created_by",
+      dataIndex: "createdBy",
       key: "sender",
       width: 150,
       render: (userId: number) => getSenderName(userId),
     },
     {
       title: "Thời gian",
-      dataIndex: "created_at",
-      key: "created_at",
+      dataIndex: "createdAt",
+      key: "createdAt",
       width: 180,
       render: (date: string) => new Date(date).toLocaleString("vi-VN"),
     },
@@ -132,14 +132,14 @@ const Messages: React.FC = () => {
           </p>
           <p>{message.content}</p>
           <p>
-            <strong>Phòng:</strong> {getRoomName(message.room_id)}
+            <strong>Phòng:</strong> {getRoomName(message.roomId)}
           </p>
           <p>
-            <strong>Người gửi:</strong> {getSenderName(message.created_by)}
+            <strong>Người gửi:</strong> {getSenderName(message.createdBy)}
           </p>
           <p>
             <strong>Thời gian:</strong>{" "}
-            {new Date(message.created_at).toLocaleString("vi-VN")}
+            {new Date(message.createdAt).toLocaleString("vi-VN")}
           </p>
         </div>
       ),
@@ -211,7 +211,7 @@ const Messages: React.FC = () => {
               <Select.Option value={0}>Tất cả phòng</Select.Option>
               {mockRooms.map((room) => (
                 <Select.Option key={room.id} value={room.id}>
-                  {room.access_code}
+                  {room.accessCode}
                 </Select.Option>
               ))}
             </Select>

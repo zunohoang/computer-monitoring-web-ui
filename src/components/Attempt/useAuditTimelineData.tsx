@@ -84,18 +84,18 @@ export const useAuditTimelineData = ({
     const explicitEnd = toTimestamp(endTime);
 
     processes.forEach((process) => {
-      const start = toTimestamp(process.start_time);
+      const start = toTimestamp(process.startTime);
       if (start) {
         timestamps.push(start);
       }
-      const endTs = toTimestamp(process.end_time);
+      const endTs = toTimestamp(process.endTime);
       if (endTs) {
         timestamps.push(endTs);
       }
     });
 
     logs.forEach((log) => {
-      const ts = toTimestamp(log.created_at);
+      const ts = toTimestamp(log.createdAt);
       if (ts) {
         timestamps.push(ts);
       }
@@ -128,8 +128,8 @@ export const useAuditTimelineData = ({
     const rangeEnd = timelineRange.end;
 
     return processes.map((process) => {
-      const startTs = toTimestamp(process.start_time) ?? rangeStart;
-      const rawEnd = process.end_time ? toTimestamp(process.end_time) : undefined;
+      const startTs = toTimestamp(process.startTime) ?? rangeStart;
+      const rawEnd = process.endTime ? toTimestamp(process.endTime) : undefined;
       const endTs = rawEnd && rawEnd > startTs ? rawEnd : rangeEnd;
 
       return {
@@ -151,7 +151,7 @@ export const useAuditTimelineData = ({
   const normalizedLogs = useMemo<NormalizedLog[]>(() => {
     return logs.map((log) => ({
       ...log,
-      timestamp: toTimestamp(log.created_at) ?? timelineRange.start,
+      timestamp: toTimestamp(log.createdAt) ?? timelineRange.start,
     }));
   }, [logs, timelineRange]);
 
@@ -159,8 +159,8 @@ export const useAuditTimelineData = ({
     const map = new Map<string, NormalizedLog[]>();
     normalizedLogs.forEach((log) => {
       const key =
-        log.process_id && processIdToGroupKey.has(log.process_id)
-          ? processIdToGroupKey.get(log.process_id)!
+        log.processId && processIdToGroupKey.has(log.processId)
+          ? processIdToGroupKey.get(log.processId)!
           : SYSTEM_LOG_KEY;
       if (!map.has(key)) {
         map.set(key, []);
@@ -271,8 +271,8 @@ export const useAuditTimelineData = ({
           data: {
             ...representative.data,
             status: isRunning ? "running" : "stopped",
-            start_time: new Date(earliestStart).toISOString(),
-            end_time: isRunning ? "" : new Date(latestEnd).toISOString(),
+            startTime: new Date(earliestStart).toISOString(),
+            endTime: isRunning ? "" : new Date(latestEnd).toISOString(),
           },
           startTs: earliestStart,
           endTs: latestEnd,

@@ -1,28 +1,70 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Table, Button, Space, Tag } from "antd";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Table,
+  Button,
+  Space,
+  Tag,
+  Modal,
+  Form,
+  Input,
+  InputNumber,
+  DatePicker,
+  message,
+} from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
   PlusOutlined,
-  EditOutlined,
-  DeleteOutlined,
-  UserOutlined,
   EyeOutlined,
+  ReloadOutlined,
 } from "@ant-design/icons";
-import { mockRooms, mockContests, mockAttempts } from "../../data/mockData";
+import { fetchRooms, createRoom, type RoomPayload } from "../../services/roomService";
 import type { Room } from "../../types";
+
+const { RangePicker } = DatePicker;
 
 const Rooms: React.FC = () => {
   const navigate = useNavigate();
-  const [rooms] = useState<Room[]>(mockRooms);
+  const queryClient = useQueryClient();
+  const [isModalVisible, setIsModalVisible] = useState(false);
+  const [form] = Form.useForm();
+  const { data: rooms, isLoading, refetch } = useQuery({
+    queryKey: ["rooms"],
+    queryFn: fetchRooms,
+  });
 
-  const getContestName = (contestId: number) => {
-    const contest = mockContests.find((c) => c.id === contestId);
-    return contest?.name || "N/A";
-  };
+  const createRoomMutation = useMutation({
+    mutationFn: (payload: RoomPayload) => createRoom(payload),
+    onSuccess: () => {
+      message.success("Tạo phòng thi thành công");
+      queryClient.invalidateQueries({ queryKey: ["rooms"] });
+      setIsModalVisible(false);
+      form.resetFields();
+    },
+    onError: (error: Error) => {
+      message.error(error.message);
+    },
+  });
 
-  const getAttemptCount = (roomId: number) => {
-    return mockAttempts.filter((a) => a.room_id === roomId).length;
+  const handleSubmit = async () => {
+    try {
+      const values = await form.validateFields();
+      const [rgStart, rgEnd] = values.registrationRange || [];
+      if (!rgStart || !rgEnd) {
+        message.error("Vui lòng chọn thời gian đăng ký");
+        return;
+      }
+      createRoomMutation.mutate({
+        contestId: Number(values.contestId),
+        accessCode: values.accessCode,
+        rgStartTime: rgStart.toISOString(),
+        rgEndTime: rgEnd.toISOString(),
+        capacity: values.capacity,
+      });
+    } catch {
+      // validation handled by form
+    }
   };
 
   const columns: ColumnsType<Room> = [
@@ -34,146 +76,61 @@ const Rooms: React.FC = () => {
     },
     {
       title: "Mã phòng",
-      dataIndex: "access_code",
-      key: "access_code",
-      width: 120,
-      render: (code: string) => <Tag color="blue">{code}</Tag>,
+      dataIndex: "accessCode",
+      key: "accessCode",
+      width: 140,
+      render: (code?: string) =>
+        code ? <Tag color="blue">{code}</Tag> : <Tag>Chưa đặt</Tag>,
     },
     {
       title: "Cuộc thi",
-      dataIndex: "contest_id",
-      key: "contest",
-      width: 200,
-      render: (contestId: number) => getContestName(contestId),
+      dataIndex: "contestName",
+      key: "contestName",
+      width: 220,
       ellipsis: true,
+      render: (name: string | undefined, record) =>
+        name || `Contest #${record.contestId}`,
     },
     {
       title: "Sức chứa",
       dataIndex: "capacity",
       key: "capacity",
-      width: 100,
-    },
-    {
-      title: "Số thí sinh",
-      key: "students",
       width: 120,
-      render: (_, record) => {
-        const count = getAttemptCount(record.id);
-        const percent = Math.round((count / record.capacity) * 100);
-        return (
-          <span>
-            {count}/{record.capacity} ({percent}%)
-          </span>
-        );
-      },
+      render: (capacity?: number) => capacity ?? "-",
     },
     {
-      title: "Thời gian đăng ký",
-      key: "registration_time",
-      width: 180,
-      render: (_, record) => (
-        <div>
-          <div style={{ fontSize: 12 }}>
-            Từ:{" "}
-            {new Date(record.registration_start_time).toLocaleString("vi-VN", {
-              day: "2-digit",
-              month: "2-digit",
-              year: "numeric",
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
-          </div>
-          <div style={{ fontSize: 12 }}>
-            Đến:{" "}
-            {new Date(record.registration_end_time).toLocaleString("vi-VN", {
-              day: "2-digit",
-              month: "2-digit",
-              year: "numeric",
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
-          </div>
-        </div>
-      ),
+      title: "Mở đăng ký",
+      dataIndex: "rgStartTime",
+      key: "rgStartTime",
+      width: 200,
+      render: (value?: string) =>
+        value ? new Date(value).toLocaleString("vi-VN") : "-",
     },
     {
-      title: "Thời gian thi",
-      key: "exam_time",
-      width: 180,
-      render: (_, record) => (
-        <div>
-          <div style={{ fontSize: 12 }}>
-            Từ:{" "}
-            {new Date(record.rs_start_time).toLocaleString("vi-VN", {
-              day: "2-digit",
-              month: "2-digit",
-              year: "numeric",
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
-          </div>
-          <div style={{ fontSize: 12 }}>
-            Đến:{" "}
-            {new Date(record.rs_end_time).toLocaleString("vi-VN", {
-              day: "2-digit",
-              month: "2-digit",
-              year: "numeric",
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
-          </div>
-        </div>
-      ),
-    },
-    {
-      title: "Chế độ duyệt",
-      dataIndex: "auto_approve",
-      key: "auto_approve",
-      width: 130,
-      render: (autoApprove: boolean) => (
-        <Tag color={autoApprove ? "green" : "orange"}>
-          {autoApprove ? "Tự động duyệt" : "Duyệt thủ công"}
-        </Tag>
-      ),
+      title: "Đóng đăng ký",
+      dataIndex: "rgEndTime",
+      key: "rgEndTime",
+      width: 200,
+      render: (value?: string) =>
+        value ? new Date(value).toLocaleString("vi-VN") : "-",
     },
     {
       title: "Thao tác",
       key: "action",
-      width: 250,
+      width: 150,
       render: (_, record) => (
         <Space size="small">
           <Button
             type="link"
             icon={<EyeOutlined />}
-            onClick={() => handleViewDetail(record)}
+            onClick={() => navigate(`/rooms/${record.id}`)}
           >
             Chi tiết
-          </Button>
-          <Button
-            type="link"
-            icon={<UserOutlined />}
-            onClick={() => handleViewStudents(record)}
-          >
-            Thí sinh
-          </Button>
-          <Button type="link" icon={<EditOutlined />}>
-            Sửa
-          </Button>
-          <Button type="link" danger icon={<DeleteOutlined />}>
-            Xóa
           </Button>
         </Space>
       ),
     },
   ];
-
-  const handleViewDetail = (room: Room) => {
-    navigate(`/rooms/${room.id}`);
-  };
-
-  const handleViewStudents = (room: Room) => {
-    navigate(`/rooms/${room.id}`);
-  };
 
   return (
     <div>
@@ -186,18 +143,90 @@ const Rooms: React.FC = () => {
         }}
       >
         <h1>Quản lý Phòng thi</h1>
-        <Button type="primary" icon={<PlusOutlined />}>
-          Tạo phòng thi mới
-        </Button>
+        <Space>
+          <Button icon={<ReloadOutlined />} onClick={() => refetch()}>
+            Làm mới
+          </Button>
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => setIsModalVisible(true)}
+          >
+            Tạo phòng thi mới
+          </Button>
+        </Space>
       </div>
 
       <Table
+        loading={isLoading}
         columns={columns}
         dataSource={rooms}
         rowKey="id"
         pagination={{ pageSize: 10 }}
-        scroll={{ x: 1500 }}
+        scroll={{ x: 1000 }}
+        locale={{ emptyText: "Chưa có phòng thi" }}
       />
+
+      <Modal
+        title="Tạo phòng thi mới"
+        open={isModalVisible}
+        onCancel={() => {
+          setIsModalVisible(false);
+          form.resetFields();
+        }}
+        onOk={handleSubmit}
+        okButtonProps={{ loading: createRoomMutation.isPending }}
+        cancelButtonProps={{ disabled: createRoomMutation.isPending }}
+        width={520}
+      >
+        <Form form={form} layout="vertical" style={{ marginTop: 16 }}>
+          <Form.Item
+            label="Cuộc thi (Contest ID)"
+            name="contestId"
+            rules={[{ required: true, message: "Vui lòng nhập Contest ID" }]}
+          >
+            <InputNumber
+              style={{ width: "100%" }}
+              min={1}
+              placeholder="Nhập Contest ID"
+            />
+          </Form.Item>
+          <Form.Item
+            label="Mã phòng"
+            name="accessCode"
+            rules={[
+              { required: true, message: "Vui lòng nhập mã phòng" },
+              { min: 4, message: "Mã phòng tối thiểu 4 ký tự" },
+            ]}
+          >
+            <Input placeholder="VD: ROOM001" />
+          </Form.Item>
+          <Form.Item
+            label="Khoảng thời gian mở đăng ký"
+            name="registrationRange"
+            rules={[{ required: true, message: "Vui lòng chọn thời gian" }]}
+          >
+            <RangePicker
+              showTime
+              style={{ width: "100%" }}
+              format="DD/MM/YYYY HH:mm"
+              placeholder={["Bắt đầu", "Kết thúc"]}
+            />
+          </Form.Item>
+          <Form.Item
+            label="Sức chứa"
+            name="capacity"
+            rules={[{ required: true, message: "Vui lòng nhập sức chứa" }]}
+          >
+            <InputNumber
+              min={1}
+              max={1000}
+              style={{ width: "100%" }}
+              placeholder="VD: 30"
+            />
+          </Form.Item>
+        </Form>
+      </Modal>
     </div>
   );
 };
