@@ -12,6 +12,9 @@ import {
   InputNumber,
   DatePicker,
   message,
+  Card,
+  Select,
+  Alert,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
@@ -19,19 +22,47 @@ import {
   EyeOutlined,
   ReloadOutlined,
 } from "@ant-design/icons";
-import { fetchRooms, createRoom, type RoomPayload } from "../../services/roomService";
-import type { Room } from "../../types";
+import {
+  createRoom,
+  type RoomPayload,
+  searchRooms,
+} from "../../services/roomService";
+import type { PaginatedResult, Room } from "../../types";
 
 const { RangePicker } = DatePicker;
+
+const generateAccessCode = () =>
+  `RM${Math.random().toString(36).substring(2, 6).toUpperCase()}${Date.now()
+    .toString(36)
+    .substring(4)
+    .toUpperCase()}`;
 
 const Rooms: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [form] = Form.useForm();
-  const { data: rooms, isLoading, refetch } = useQuery({
-    queryKey: ["rooms"],
-    queryFn: fetchRooms,
+  const PAGE_SIZE = 10;
+  const [page, setPage] = useState(1);
+  const [statusFilter, setStatusFilter] = useState<string | undefined>();
+  const [contestIdFilter, setContestIdFilter] = useState<number | undefined>();
+  const [accessCodeValue, setAccessCodeValue] = useState("");
+  const [accessCode, setAccessCode] = useState("");
+  const {
+    data: rooms,
+    isLoading,
+    refetch,
+  } = useQuery<PaginatedResult<Room>>({
+    queryKey: ["rooms", { page, statusFilter, contestIdFilter, accessCode }],
+    queryFn: () =>
+      searchRooms({
+        page,
+        pageSize: PAGE_SIZE,
+        status: statusFilter,
+        contestId: contestIdFilter,
+        accessCode: accessCode || undefined,
+      }),
+    placeholderData: (previousData) => previousData,
   });
 
   const createRoomMutation = useMutation({
@@ -55,9 +86,10 @@ const Rooms: React.FC = () => {
         message.error("Vui lòng chọn thời gian đăng ký");
         return;
       }
+      const accessCode = generateAccessCode();
       createRoomMutation.mutate({
         contestId: Number(values.contestId),
-        accessCode: values.accessCode,
+        accessCode,
         rgStartTime: rgStart.toISOString(),
         rgEndTime: rgEnd.toISOString(),
         capacity: values.capacity,
@@ -157,12 +189,65 @@ const Rooms: React.FC = () => {
         </Space>
       </div>
 
+      <Card style={{ marginBottom: 16 }}>
+        <Space wrap>
+          <InputNumber
+            placeholder="Contest ID"
+            value={contestIdFilter}
+            onChange={(value) => {
+              setContestIdFilter(value ?? undefined);
+              setPage(1);
+            }}
+          />
+          <Select
+            allowClear
+            placeholder="Trạng thái phòng"
+            style={{ width: 200 }}
+            value={statusFilter}
+            onChange={(value) => {
+              setStatusFilter(value);
+              setPage(1);
+            }}
+            options={[
+              { label: "Mở đăng ký", value: "open" },
+              { label: "Sắp mở", value: "upcoming" },
+              { label: "Đã đóng", value: "closed" },
+            ]}
+          />
+          <Input.Search
+            allowClear
+            placeholder="Mã phòng"
+            style={{ width: 200 }}
+            value={accessCodeValue}
+            onChange={(event) => {
+              const value = event.target.value;
+              setAccessCodeValue(value);
+              if (!value) {
+                setAccessCode("");
+                setPage(1);
+              }
+            }}
+            onSearch={(value) => {
+              setAccessCode(value.trim());
+              setAccessCodeValue(value);
+              setPage(1);
+            }}
+          />
+        </Space>
+      </Card>
+
       <Table
         loading={isLoading}
         columns={columns}
-        dataSource={rooms}
+        dataSource={rooms?.data ?? []}
         rowKey="id"
-        pagination={{ pageSize: 10 }}
+        pagination={{
+          current: page,
+          pageSize: PAGE_SIZE,
+          total: rooms?.total ?? 0,
+          onChange: (nextPage) => setPage(nextPage),
+          showSizeChanger: false,
+        }}
         scroll={{ x: 1000 }}
         locale={{ emptyText: "Chưa có phòng thi" }}
       />
@@ -191,16 +276,12 @@ const Rooms: React.FC = () => {
               placeholder="Nhập Contest ID"
             />
           </Form.Item>
-          <Form.Item
-            label="Mã phòng"
-            name="accessCode"
-            rules={[
-              { required: true, message: "Vui lòng nhập mã phòng" },
-              { min: 4, message: "Mã phòng tối thiểu 4 ký tự" },
-            ]}
-          >
-            <Input placeholder="VD: ROOM001" />
-          </Form.Item>
+          <Alert
+            type="info"
+            showIcon
+            message="Mã phòng sẽ được hệ thống tự tạo sau khi lưu."
+            style={{ marginBottom: 16 }}
+          />
           <Form.Item
             label="Khoảng thời gian mở đăng ký"
             name="registrationRange"

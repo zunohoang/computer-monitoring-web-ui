@@ -16,19 +16,27 @@ import {
   Input,
   Skeleton,
   Empty,
+  Tabs,
+  Form,
+  Select,
 } from "antd";
+import type { TabsProps } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
   ArrowLeftOutlined,
   CheckCircleOutlined,
   CloseOutlined,
   DeleteOutlined,
+  DownloadOutlined,
   EyeOutlined,
   ReloadOutlined,
+  WarningOutlined,
 } from "@ant-design/icons";
-import { fetchRoomDetail } from "../../services/roomService";
+import * as XLSX from "xlsx";
+import { fetchRoomDetail, exportRoomData } from "../../services/roomService";
 import { fetchRoomDetailStatistics } from "../../services/statisticsService";
 import { deleteAttempt, updateAttemptStatus } from "../../services/attemptService";
+import { createViolation } from "../../services/violationService";
 import type { AttemptParticipant } from "../../types";
 
 const RoomDetail: React.FC = () => {
@@ -37,6 +45,9 @@ const RoomDetail: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [joinCode, setJoinCode] = useState("");
+  const [isViolationModalOpen, setViolationModalOpen] = useState(false);
+  const [violationTarget, setViolationTarget] = useState<AttemptParticipant | null>(null);
+  const [violationForm] = Form.useForm();
 
   const {
     data: roomDetail,
@@ -79,7 +90,144 @@ const RoomDetail: React.FC = () => {
     onError: (error: Error) => message.error(error.message),
   });
 
+  const createViolationMutation = useMutation({
+    mutationFn: createViolation,
+    onSuccess: () => {
+      message.success("Đã tạo vi phạm cho thí sinh");
+      setViolationModalOpen(false);
+      setViolationTarget(null);
+      violationForm.resetFields();
+    },
+    onError: (error: Error) => message.error(error.message),
+  });
+
+  const exportRoomDataMutation = useMutation({
+    mutationFn: exportRoomData,
+    onSuccess: (data) => {
+      try {
+        // Tạo dữ liệu bảng: mỗi dòng là 1 vi phạm (hoặc 1 thí sinh nếu không có vi phạm)
+        const tableData: any[] = [];
+        
+        data.students.forEach((s) => {
+          if (s.violations.length > 0) {
+            // Nếu có vi phạm, mỗi vi phạm là 1 dòng
+            s.violations.forEach((v) => {
+              tableData.push({
+                "SBD": s.sbd,
+                "Họ tên": s.fullName,
+                "Địa điểm": s.location,
+                "IP": s.ipAddress,
+                "Trạng thái": s.status,
+                "Bắt đầu": s.startedAt,
+                "Kết thúc": s.endedAt,
+                "Mức độ vi phạm": v.severity,
+                "Mô tả vi phạm": v.note,
+                "Trạng thái xử lý": v.handled,
+                "Thời gian vi phạm": v.createdAt,
+              });
+            });
+          } else {
+            // Nếu không có vi phạm, vẫn có 1 dòng với thông tin thí sinh
+            tableData.push({
+              "SBD": s.sbd,
+              "Họ tên": s.fullName,
+              "Địa điểm": s.location,
+              "IP": s.ipAddress,
+              "Trạng thái": s.status,
+              "Bắt đầu": s.startedAt,
+              "Kết thúc": s.endedAt,
+              "Mức độ vi phạm": "",
+              "Mô tả vi phạm": "Không có vi phạm",
+              "Trạng thái xử lý": "",
+              "Thời gian vi phạm": "",
+            });
+          }
+        });
+
+        // Tạo sheet với header và dữ liệu
+        const allData = [
+          ["THỐNG KÊ PHÒNG THI"],
+          ["Mã phòng", data.room.accessCode],
+          ["Cuộc thi", data.room.contestName],
+          ["Sức chứa", data.room.capacity],
+          ["Thời gian mở đăng ký", data.room.rgStartTime],
+          ["Thời gian đóng đăng ký", data.room.rgEndTime],
+          [],
+          ["TỔNG HỢP"],
+          ["Tổng số thí sinh", data.summary.totalStudents],
+          ["Tổng số vi phạm", data.summary.totalViolations],
+          ["Số thí sinh có vi phạm", data.summary.studentsWithViolations],
+          [],
+          [], // Dòng trống trước bảng
+        ];
+
+        // Tạo workbook với 1 sheet duy nhất
+        const wb = XLSX.utils.book_new();
+        
+        // Tạo sheet với header
+        const ws = XLSX.utils.aoa_to_sheet(allData);
+        
+        // Thêm bảng dữ liệu vào sheet
+        if (tableData.length > 0) {
+          // Tính toán vị trí bắt đầu của bảng (sau header)
+          const startRow = allData.length;
+          // Thêm dữ liệu bảng vào sheet
+          XLSX.utils.sheet_add_json(ws, tableData, { origin: `A${startRow + 1}`, skipHeader: false });
+        }
+        
+        XLSX.utils.book_append_sheet(wb, ws, "Dữ liệu phòng");
+
+        // Xuất file
+        const fileName = `export_phong_${data.room.accessCode}_${new Date().toISOString().split('T')[0]}.xlsx`;
+        XLSX.writeFile(wb, fileName);
+        message.success("Xuất dữ liệu thành công!");
+      } catch (error) {
+        console.error("Lỗi khi xuất file:", error);
+        message.error("Lỗi khi xuất file Excel");
+      }
+    },
+    onError: (error: Error) => {
+      message.error(`Lỗi khi xuất dữ liệu: ${error.message}`);
+    },
+  });
+
+  const handleExportRoomData = () => {
+    if (!roomId) return;
+    exportRoomDataMutation.mutate(roomId);
+  };
+
   const participants = roomDetail?.participants ?? [];
+
+  const participantsByStatus = useMemo(() => {
+    const groups = {
+      all: participants,
+      approved: participants.filter((participant) => participant.status?.toLowerCase() === "approved"),
+      pending: participants.filter((participant) => participant.status?.toLowerCase() === "pending"),
+      rejected: participants.filter((participant) => participant.status?.toLowerCase() === "rejected"),
+    };
+    return groups;
+  }, [participants]);
+
+  const participantStatusCounts = useMemo(
+    () => ({
+      all: participantsByStatus.all.length,
+      approved: participantsByStatus.approved.length,
+      pending: participantsByStatus.pending.length,
+      rejected: participantsByStatus.rejected.length,
+    }),
+    [participantsByStatus]
+  );
+
+  const renderParticipantTable = (data: AttemptParticipant[]) => (
+    <Table
+      columns={columns}
+      dataSource={data}
+      rowKey="attemptId"
+      pagination={{ pageSize: 10 }}
+      scroll={{ x: 1200 }}
+      locale={{ emptyText: "Chưa có thí sinh trong phòng" }}
+    />
+  );
 
   const handleStatusChange = (attemptId: number, status: string) => {
     statusMutation.mutate({ attemptId, status });
@@ -100,6 +248,36 @@ const RoomDetail: React.FC = () => {
     const randomCode = Math.floor(100000 + Math.random() * 900000).toString();
     setJoinCode(randomCode);
     message.success("Đã tạo mã tham gia mới");
+  };
+
+  const handleOpenViolationModal = (participant: AttemptParticipant) => {
+    setViolationTarget(participant);
+    setViolationModalOpen(true);
+    violationForm.setFieldsValue({
+      severity: "medium",
+      note: "",
+    });
+  };
+
+  const handleSubmitViolation = async () => {
+    if (!violationTarget) return;
+    try {
+      const values = await violationForm.validateFields();
+      const trimmedNote = (values.note as string)?.trim() ?? "";
+      createViolationMutation.mutate({
+        attemptId: violationTarget.attemptId,
+        severity: values.severity,
+        note: trimmedNote,
+      });
+    } catch {
+      // Validation errors handled by Form
+    }
+  };
+
+  const handleCancelViolationModal = () => {
+    setViolationModalOpen(false);
+    setViolationTarget(null);
+    violationForm.resetFields();
   };
 
   const formatDate = (value?: string) =>
@@ -164,34 +342,45 @@ const RoomDetail: React.FC = () => {
     {
       title: "Thao tác",
       key: "action",
-      width: 320,
+      width: 420,
       fixed: "right",
       render: (_, record) => (
         <Space size="small">
-          <Button
-            type="primary"
-            size="small"
-            icon={<CheckCircleOutlined />}
-            onClick={() => handleStatusChange(record.attemptId, "approved")}
-            loading={statusMutation.isPending}
-          >
-            Duyệt
-          </Button>
-          <Button
-            size="small"
-            icon={<CloseOutlined />}
-            danger
-            onClick={() => handleStatusChange(record.attemptId, "rejected")}
-            loading={statusMutation.isPending}
-          >
-            Từ chối
-          </Button>
+          {record.status?.toLowerCase() !== "approved" && (
+            <Button
+              type="primary"
+              size="small"
+              icon={<CheckCircleOutlined />}
+              onClick={() => handleStatusChange(record.attemptId, "approved")}
+              loading={statusMutation.isPending}
+            >
+              Duyệt
+            </Button>
+          )}
+          {record.status?.toLowerCase() !== "rejected" && (
+            <Button
+              size="small"
+              icon={<CloseOutlined />}
+              danger
+              onClick={() => handleStatusChange(record.attemptId, "rejected")}
+              loading={statusMutation.isPending}
+            >
+              Từ chối
+            </Button>
+          )}
           <Button
             size="small"
             icon={<EyeOutlined />}
             onClick={() => navigate(`/attempts/${record.attemptId}`)}
           >
             Chi tiết
+          </Button>
+          <Button
+            size="small"
+            icon={<WarningOutlined />}
+            onClick={() => handleOpenViolationModal(record)}
+          >
+            Tạo vi phạm
           </Button>
           <Button
             size="small"
@@ -286,9 +475,19 @@ const RoomDetail: React.FC = () => {
       <Card
         title={<h2 style={{ margin: 0 }}>Phòng thi: {roomDetail.accessCode}</h2>}
         extra={
-          <Button icon={<ReloadOutlined />} onClick={() => refetch()}>
-            Làm mới
-          </Button>
+          <Space>
+            <Button
+              type="primary"
+              icon={<DownloadOutlined />}
+              onClick={handleExportRoomData}
+              loading={exportRoomDataMutation.isPending}
+            >
+              Xuất dữ liệu phòng
+            </Button>
+            <Button icon={<ReloadOutlined />} onClick={() => refetch()}>
+              Làm mới
+            </Button>
+          </Space>
         }
         style={{ marginBottom: 24 }}
       >
@@ -333,15 +532,67 @@ const RoomDetail: React.FC = () => {
       </Row>
 
       <Card title="Danh sách thí sinh đang giám sát">
-        <Table
-          columns={columns}
-          dataSource={participants}
-          rowKey="attemptId"
-          pagination={{ pageSize: 10 }}
-          scroll={{ x: 1200 }}
-          locale={{ emptyText: "Chưa có thí sinh trong phòng" }}
+        <Tabs
+          items={[
+            {
+              key: "all",
+              label: `Tất cả (${participantStatusCounts.all})`,
+              children: renderParticipantTable(participantsByStatus.all),
+            },
+            {
+              key: "approved",
+              label: `Đã duyệt (${participantStatusCounts.approved})`,
+              children: renderParticipantTable(participantsByStatus.approved),
+            },
+            {
+              key: "pending",
+              label: `Chờ duyệt (${participantStatusCounts.pending})`,
+              children: renderParticipantTable(participantsByStatus.pending),
+            },
+            {
+              key: "rejected",
+              label: `Từ chối (${participantStatusCounts.rejected})`,
+              children: renderParticipantTable(participantsByStatus.rejected),
+            },
+          ] satisfies TabsProps["items"]}
         />
       </Card>
+      <Modal
+        title={
+          violationTarget
+            ? `Tạo vi phạm - ${violationTarget.fullName ?? `SBD ${violationTarget.sbd}`}`
+            : "Tạo vi phạm"
+        }
+        open={isViolationModalOpen}
+        onOk={handleSubmitViolation}
+        onCancel={handleCancelViolationModal}
+        okText="Tạo vi phạm"
+        cancelText="Hủy"
+        confirmLoading={createViolationMutation.isPending}
+      >
+        <Form form={violationForm} layout="vertical">
+          <Form.Item
+            label="Mức độ"
+            name="severity"
+            rules={[{ required: true, message: "Vui lòng chọn mức độ vi phạm" }]}
+          >
+            <Select
+              options={[
+                { label: "Thấp", value: "low" },
+                { label: "Trung bình", value: "medium" },
+                { label: "Cao", value: "high" },
+              ]}
+            />
+          </Form.Item>
+          <Form.Item
+            label="Mô tả"
+            name="note"
+            rules={[{ required: true, message: "Vui lòng nhập mô tả vi phạm" }]}
+          >
+            <Input.TextArea rows={5} placeholder="Mô tả chi tiết vi phạm" />
+          </Form.Item>
+        </Form>
+      </Modal>
     </div>
   );
 };

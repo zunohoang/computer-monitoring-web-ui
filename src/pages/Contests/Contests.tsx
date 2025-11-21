@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -11,6 +11,8 @@ import {
   Input,
   DatePicker,
   message,
+  Card,
+  Select,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
@@ -23,11 +25,11 @@ import dayjs from "dayjs";
 import {
   createContest,
   deleteContest,
-  fetchContests,
   updateContest,
   type ContestPayload,
+  searchContests,
 } from "../../services/contestService";
-import type { Contest } from "../../types";
+import type { Contest, PaginatedResult } from "../../types";
 
 const { RangePicker } = DatePicker;
 const { TextArea } = Input;
@@ -38,18 +40,66 @@ type ContestFormValues = {
   time: [dayjs.Dayjs, dayjs.Dayjs];
 };
 
+const mapSortOption = (value: string) => {
+  switch (value) {
+    case "name-asc":
+      return { sortBy: "name", sortDirection: "asc" as const };
+    case "name-desc":
+      return { sortBy: "name", sortDirection: "desc" as const };
+    case "start-asc":
+      return { sortBy: "starttime", sortDirection: "asc" as const };
+    case "created-desc":
+      return { sortBy: "createdat", sortDirection: "desc" as const };
+    case "created-asc":
+      return { sortBy: "createdat", sortDirection: "asc" as const };
+    case "start-desc":
+    default:
+      return { sortBy: "starttime", sortDirection: "desc" as const };
+  }
+};
+
 const Contests: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const PAGE_SIZE = 10;
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [editingContest, setEditingContest] = useState<Contest | null>(null);
   const [form] = Form.useForm<ContestFormValues>();
 
-  const { data: contests, isLoading } = useQuery({
-    queryKey: ["contests"],
-    queryFn: fetchContests,
+  const [page, setPage] = useState(1);
+  const [statusFilter, setStatusFilter] = useState<string | undefined>();
+  const [searchValue, setSearchValue] = useState("");
+  const [keyword, setKeyword] = useState("");
+  const [dateRange, setDateRange] = useState<[dayjs.Dayjs, dayjs.Dayjs] | null>(
+    null
+  );
+  const [sortOption, setSortOption] = useState("start-desc");
+  const [deleteTarget, setDeleteTarget] = useState<Contest | null>(null);
+  const [confirmName, setConfirmName] = useState("");
+  const { data: contestResult, isLoading } = useQuery<PaginatedResult<Contest>>({
+    queryKey: [
+      "contests",
+      {
+        page,
+        statusFilter,
+        keyword,
+        dateRange,
+        sortOption,
+      },
+    ],
+    queryFn: () =>
+      searchContests({
+        page,
+        pageSize: PAGE_SIZE,
+        status: statusFilter,
+        keyword: keyword || undefined,
+        from: dateRange?.[0]?.toISOString(),
+        to: dateRange?.[1]?.toISOString(),
+        sortBy: mapSortOption(sortOption).sortBy,
+        sortDirection: mapSortOption(sortOption).sortDirection,
+      }),
+    placeholderData: (previousData) => previousData,
   });
-
   const createMutation = useMutation({
     mutationFn: createContest,
     onSuccess: () => {
@@ -80,6 +130,7 @@ const Contests: React.FC = () => {
     onSuccess: () => {
       message.success("Xóa cuộc thi thành công");
       queryClient.invalidateQueries({ queryKey: ["contests"] });
+      closeDeleteModal();
     },
     onError: (error: Error) => {
       message.error(error.message);
@@ -97,12 +148,14 @@ const Contests: React.FC = () => {
       title: "Tên cuộc thi",
       dataIndex: "name",
       key: "name",
+      width: 250,
       ellipsis: true,
     },
     {
       title: "Mô tả",
       dataIndex: "description",
       key: "description",
+      width: 300,
       ellipsis: true,
     },
     {
@@ -169,8 +222,7 @@ const Contests: React.FC = () => {
             type="link"
             danger
             icon={<DeleteOutlined />}
-            loading={deleteMutation.isPending && deleteMutation.variables === record.id}
-            onClick={() => handleDelete(record.id)}
+            onClick={() => handleDelete(record)}
           >
             Xóa
           </Button>
@@ -208,15 +260,20 @@ const Contests: React.FC = () => {
     openModal();
   };
 
-  const handleDelete = (id: number) => {
-    Modal.confirm({
-      title: "Xác nhận xóa",
-      content: "Bạn có chắc chắn muốn xóa cuộc thi này?",
-      okText: "Xóa",
-      okType: "danger",
-      cancelText: "Hủy",
-      onOk: () => deleteMutation.mutate(id),
-    });
+  const handleDelete = (contest: Contest) => {
+    setDeleteTarget(contest);
+    setConfirmName("");
+  };
+
+  const closeDeleteModal = () => {
+    setDeleteTarget(null);
+    setConfirmName("");
+  };
+
+  const confirmDelete = () => {
+    if (deleteTarget) {
+      deleteMutation.mutate(deleteTarget.id);
+    }
   };
 
   const handleSubmit = async () => {
@@ -242,8 +299,6 @@ const Contests: React.FC = () => {
   const modalSubmitting =
     createMutation.isPending || updateMutation.isPending;
 
-  const dataSource = useMemo(() => contests ?? [], [contests]);
-
   return (
     <div>
       <div
@@ -260,12 +315,87 @@ const Contests: React.FC = () => {
         </Button>
       </div>
 
+      <Card style={{ marginBottom: 16 }}>
+        <Space wrap>
+          <Select
+            allowClear
+            placeholder="Trạng thái"
+            style={{ width: 180 }}
+            value={statusFilter}
+            onChange={(value) => {
+              setStatusFilter(value);
+              setPage(1);
+            }}
+            options={[
+              { label: "Sắp diễn ra", value: "upcoming" },
+              { label: "Đang diễn ra", value: "ongoing" },
+              { label: "Đã kết thúc", value: "completed" },
+            ]}
+          />
+          <Input.Search
+            allowClear
+            placeholder="Tìm theo tên hoặc mô tả"
+            style={{ width: 260 }}
+            value={searchValue}
+            onChange={(event) => {
+              const value = event.target.value;
+              setSearchValue(value);
+              if (!value) {
+                setKeyword("");
+                setPage(1);
+              }
+            }}
+            onSearch={(value) => {
+              setKeyword(value.trim());
+              setSearchValue(value);
+              setPage(1);
+            }}
+          />
+          <RangePicker
+            showTime
+            placeholder={["Bắt đầu", "Kết thúc"]}
+            value={dateRange ?? undefined}
+            onChange={(values) => {
+              if (!values || !values[0] || !values[1]) {
+                setDateRange(null);
+              } else {
+                setDateRange([values[0], values[1]]);
+              }
+              setPage(1);
+            }}
+            format="DD/MM/YYYY HH:mm"
+          />
+          <Select
+            value={sortOption}
+            onChange={(value) => {
+              setSortOption(value);
+              setPage(1);
+            }}
+            style={{ width: 220 }}
+            options={[
+              { label: "Thời gian bắt đầu mới nhất", value: "start-desc" },
+              { label: "Thời gian bắt đầu cũ nhất", value: "start-asc" },
+              { label: "Tên A → Z", value: "name-asc" },
+              { label: "Tên Z → A", value: "name-desc" },
+              { label: "Tạo gần đây nhất", value: "created-desc" },
+              { label: "Tạo lâu nhất", value: "created-asc" },
+            ]}
+          />
+        </Space>
+      </Card>
+
       <Table
         loading={isLoading}
         columns={columns}
-        dataSource={dataSource}
+        dataSource={contestResult?.data ?? []}
         rowKey="id"
-        pagination={{ pageSize: 10 }}
+        pagination={{
+          current: page,
+          pageSize: PAGE_SIZE,
+          total: contestResult?.total ?? 0,
+          onChange: (nextPage) => setPage(nextPage),
+          showSizeChanger: false,
+        }}
         scroll={{ x: 1200 }}
       />
 
@@ -309,6 +439,37 @@ const Contests: React.FC = () => {
             />
           </Form.Item>
         </Form>
+      </Modal>
+
+      <Modal
+        title="Xác nhận xóa cuộc thi"
+        open={Boolean(deleteTarget)}
+        onOk={confirmDelete}
+        okButtonProps={{
+          danger: true,
+          disabled:
+            !deleteTarget ||
+            confirmName.trim() !== (deleteTarget?.name ?? "") ||
+            deleteMutation.isPending,
+          loading:
+            deleteMutation.isPending &&
+            deleteMutation.variables === deleteTarget?.id,
+        }}
+        onCancel={closeDeleteModal}
+        okText="Xóa"
+        cancelText="Hủy"
+      >
+        <p>
+          Nhập chính xác tên cuộc thi&nbsp;
+          <strong>{deleteTarget?.name}</strong> để xác nhận xóa.
+        </p>
+        <Input
+          autoFocus
+          placeholder="Nhập tên cuộc thi"
+          value={confirmName}
+          onChange={(event) => setConfirmName(event.target.value)}
+          disabled={deleteMutation.isPending}
+        />
       </Modal>
     </div>
   );

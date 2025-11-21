@@ -1,8 +1,26 @@
-import type { Attempt } from "../types";
+import type { Attempt, PaginatedResult } from "../types";
 import { httpDelete, httpGet, httpPut } from "./apiClient";
 
 export const fetchAttemptsByContest = (contestId: number) =>
   httpGet<Attempt[]>(`/api/Attempt/contest/${contestId}`);
+
+export type AttemptFilterParams = {
+  page?: number;
+  pageSize?: number;
+  contestId?: number | null;
+  roomId?: number;
+  status?: string;
+  sbd?: number;
+  keyword?: string;
+};
+
+export const searchAttempts = (params: AttemptFilterParams) =>
+  httpGet<PaginatedResult<Attempt>>("/api/Attempt", {
+    params: {
+      ...params,
+      contestId: params.contestId ?? undefined,
+    },
+  });
 
 export const fetchAttemptsByRoom = (roomId: number) =>
   httpGet<Attempt[]>(`/api/Attempt/room/${roomId}`);

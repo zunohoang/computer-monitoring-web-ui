@@ -67,6 +67,7 @@ export interface Attempt {
   approvalStatus?: "pending" | "approved" | "rejected";
   startedAt?: string;
   endedAt?: string;
+  violationCount?: number;
 }
 
 export interface AttemptParticipant {
@@ -87,8 +88,13 @@ export interface Process {
   parentId?: number;
   startTime?: string;
   endTime?: string;
+  startedAt?: string;
+  endedAt?: string;
   attemptId: number;
   status: string;
+  studentCode?: number;
+  studentName?: string;
+  contestName?: string;
 }
 
 export interface Image {
@@ -149,12 +155,15 @@ export interface Message {
   attemptId: number;
   contextId: number;
   title: string;
+  senderName?: string;
 }
 
 export interface ProcessBlacklist {
   id: number;
+  contestId: number;
+  contestName?: string;
   name: string;
-  description: string;
+  description?: string;
 }
 
 export interface ContestProcessBlacklist {
@@ -203,6 +212,7 @@ export interface PaginatedResult<T> {
   page: number;
   pageSize: number;
   totalPages: number;
+  summary?: Record<string, unknown>;
 }
 
 export interface AuditAttempt {

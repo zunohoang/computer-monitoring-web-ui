@@ -1,5 +1,5 @@
 import type { ContestLabel } from "../types";
-import { httpDelete, httpPost } from "./apiClient";
+import { httpDelete, httpPost, httpPut } from "./apiClient";
 
 export type ContestLabelPayload = {
   sbd: number;
@@ -29,3 +29,6 @@ export const bulkImportContestLabels = (
 export const deleteContestLabel = (id: number) =>
   httpDelete<{ message: string }>(`/api/ContestSbd/${id}`);
 
+
+export const updateContestLabel = (id: number, payload: ContestLabelPayload) =>
+  httpPut<{ message: string }>(`/api/ContestSbd/${id}`, payload);

@@ -17,6 +17,7 @@ import Logs from "./pages/Logs/Logs";
 import Settings from "./pages/Settings/Settings";
 import ProcessMonitor from "./pages/ProcessMonitor/ProcessMonitor";
 import ScreenCaptures from "./pages/ScreenCaptures/ScreenCaptures";
+import AIAgent from "./pages/AIAgent/AIAgent";
 import Login from "./pages/Auth/Login";
 import "./App.css";
 
@@ -42,6 +43,7 @@ function App() {
               <Route path="messages" element={<Messages />} />
               <Route path="logs" element={<Logs />} />
               <Route path="settings" element={<Settings />} />
+              <Route path="ai-agent" element={<AIAgent />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Route>

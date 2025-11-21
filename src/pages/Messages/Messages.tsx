@@ -1,36 +1,110 @@
 import React, { useState } from "react";
-import { Table, Button, Card, Tag, Modal, Input, Select } from "antd";
+import { Table, Button, Card, Tag, Modal, Input, Select, Form, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { SendOutlined, EyeOutlined } from "@ant-design/icons";
-import {
-  mockMessages,
-  mockRooms,
-  mockContests,
-  mockUsers,
-} from "../../data/mockData";
-import type { Message } from "../../types";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { sendMessageToRoom, sendMessageToAttempt, getMessages } from "../../services/messageService";
+import { fetchRooms } from "../../services/roomService";
+import { fetchContests } from "../../services/contestService";
+import { searchAttempts } from "../../services/attemptService";
+import type { Message, Room, Contest, Attempt } from "../../types";
 
 const { TextArea } = Input;
 
 const Messages: React.FC = () => {
-  const [messages] = useState<Message[]>(mockMessages);
+  const [form] = Form.useForm();
+  const queryClient = useQueryClient();
   const [sendModalVisible, setSendModalVisible] = useState(false);
+  const [selectedMessage, setSelectedMessage] = useState<Message | null>(null);
 
-  const getRoomName = (roomId: number) => {
-    if (roomId === 0) return "Tất cả";
-    const room = mockRooms.find((r) => r.id === roomId);
-    return room?.accessCode || "N/A";
+  // Fetch rooms and contests for dropdowns
+  const roomsQuery = useQuery({
+    queryKey: ["rooms"],
+    queryFn: fetchRooms,
+  });
+
+  const contestsQuery = useQuery({
+    queryKey: ["contests"],
+    queryFn: fetchContests,
+  });
+
+  // Mutation for sending message
+  const sendMessageMutation = useMutation({
+    mutationFn: async (values: {
+      title: string;
+      content: string;
+      type: "info" | "warning" | "error";
+      roomId?: number;
+      attemptId?: number;
+    }) => {
+      if (values.roomId) {
+        return sendMessageToRoom(values.roomId, values);
+      } else if (values.attemptId) {
+        return sendMessageToAttempt(values.attemptId, values);
+      }
+      throw new Error("Phải chọn room hoặc attempt");
+    },
+    onSuccess: (data: any) => {
+      message.success(
+        `Đã gửi tin nhắn thành công! ${data.sentCount ? `(${data.sentCount} attempts)` : ""}`
+      );
+      form.resetFields();
+      setSendModalVisible(false);
+      queryClient.invalidateQueries({ queryKey: ["messages"] });
+    },
+    onError: (error: Error) => {
+      message.error(`Lỗi khi gửi tin nhắn: ${error.message}`);
+    },
+  });
+
+  const handleSend = async () => {
+    try {
+      const values = await form.validateFields();
+      await sendMessageMutation.mutateAsync(values);
+    } catch (error) {
+      console.error("Validation error:", error);
+    }
   };
 
-  const getContestName = (contextId: number) => {
-    const contest = mockContests.find((c) => c.id === contextId);
-    return contest?.name || "N/A";
+  const handleView = (msg: Message) => {
+    setSelectedMessage(msg);
+    Modal.info({
+      title: msg.title,
+      width: 600,
+      content: (
+        <div>
+          <p>
+            <strong>Loại:</strong>{" "}
+            {msg.type === "info"
+              ? "Thông tin"
+              : msg.type === "warning"
+              ? "Cảnh báo"
+              : "Lỗi"}
+          </p>
+          <p>
+            <strong>Nội dung:</strong>
+          </p>
+          <p>{msg.content}</p>
+          <p>
+            <strong>Phòng:</strong> {msg.roomId ? `Room #${msg.roomId}` : "Tất cả"}
+          </p>
+          <p>
+            <strong>Thời gian:</strong>{" "}
+            {new Date(msg.createdAt).toLocaleString("vi-VN")}
+          </p>
+        </div>
+      ),
+    });
   };
 
-  const getSenderName = (userId: number) => {
-    const user = mockUsers.find((u) => u.id === userId);
-    return user?.fullName || "Hệ thống";
-  };
+  // Fetch messages from API
+  const messagesQuery = useQuery({
+    queryKey: ["messages"],
+    queryFn: () => getMessages({ page: 1, pageSize: 50 }),
+  });
+
+  const messages = messagesQuery.data?.data ?? [];
+  const messagesTotal = messagesQuery.data?.total ?? 0;
 
   const columns: ColumnsType<Message> = [
     {
@@ -64,7 +138,10 @@ const Messages: React.FC = () => {
           warning: { color: "orange", text: "Cảnh báo" },
           error: { color: "red", text: "Lỗi" },
         };
-        const { color, text } = config[type as keyof typeof config];
+        const { color, text } = config[type as keyof typeof config] || {
+          color: "default",
+          text: type,
+        };
         return <Tag color={color}>{text}</Tag>;
       },
     },
@@ -73,22 +150,14 @@ const Messages: React.FC = () => {
       dataIndex: "roomId",
       key: "room",
       width: 100,
-      render: (roomId: number) => getRoomName(roomId),
-    },
-    {
-      title: "Cuộc thi",
-      dataIndex: "contextId",
-      key: "contest",
-      width: 180,
-      render: (contextId: number) => getContestName(contextId),
-      ellipsis: true,
+      render: (roomId?: number) => (roomId ? `Room #${roomId}` : "N/A"),
     },
     {
       title: "Người gửi",
-      dataIndex: "createdBy",
-      key: "sender",
+      dataIndex: "senderName",
+      key: "senderName",
       width: 150,
-      render: (userId: number) => getSenderName(userId),
+      render: (senderName?: string) => senderName || "N/A",
     },
     {
       title: "Thời gian",
@@ -112,39 +181,6 @@ const Messages: React.FC = () => {
       ),
     },
   ];
-
-  const handleView = (message: Message) => {
-    Modal.info({
-      title: message.title,
-      width: 600,
-      content: (
-        <div>
-          <p>
-            <strong>Loại:</strong>{" "}
-            {message.type === "info"
-              ? "Thông tin"
-              : message.type === "warning"
-              ? "Cảnh báo"
-              : "Lỗi"}
-          </p>
-          <p>
-            <strong>Nội dung:</strong>
-          </p>
-          <p>{message.content}</p>
-          <p>
-            <strong>Phòng:</strong> {getRoomName(message.roomId)}
-          </p>
-          <p>
-            <strong>Người gửi:</strong> {getSenderName(message.createdBy)}
-          </p>
-          <p>
-            <strong>Thời gian:</strong>{" "}
-            {new Date(message.createdAt).toLocaleString("vi-VN")}
-          </p>
-        </div>
-      ),
-    });
-  };
 
   return (
     <div>
@@ -171,58 +207,107 @@ const Messages: React.FC = () => {
           columns={columns}
           dataSource={messages}
           rowKey="id"
-          pagination={{ pageSize: 10 }}
+          loading={messagesQuery.isLoading}
+          pagination={{
+            pageSize: 10,
+            total: messagesTotal,
+            showTotal: (total) => `Tổng ${total} tin nhắn`,
+          }}
           scroll={{ x: 1200 }}
+          locale={{ emptyText: "Chưa có tin nhắn nào" }}
         />
       </Card>
 
       <Modal
         title="Gửi tin nhắn mới"
         open={sendModalVisible}
-        onCancel={() => setSendModalVisible(false)}
+        onCancel={() => {
+          setSendModalVisible(false);
+          form.resetFields();
+        }}
         footer={[
-          <Button key="cancel" onClick={() => setSendModalVisible(false)}>
+          <Button
+            key="cancel"
+            onClick={() => {
+              setSendModalVisible(false);
+              form.resetFields();
+            }}
+          >
             Hủy
           </Button>,
-          <Button key="send" type="primary" icon={<SendOutlined />}>
+          <Button
+            key="send"
+            type="primary"
+            icon={<SendOutlined />}
+            loading={sendMessageMutation.isPending}
+            onClick={handleSend}
+          >
             Gửi
           </Button>,
         ]}
         width={600}
       >
-        <div style={{ marginTop: 20 }}>
-          <div style={{ marginBottom: 16 }}>
-            <label style={{ display: "block", marginBottom: 8 }}>Tiêu đề</label>
+        <Form
+          form={form}
+          layout="vertical"
+          style={{ marginTop: 20 }}
+          initialValues={{
+            type: "info",
+          }}
+        >
+          <Form.Item
+            name="title"
+            label="Tiêu đề"
+            rules={[{ required: true, message: "Vui lòng nhập tiêu đề" }]}
+          >
             <Input placeholder="Nhập tiêu đề tin nhắn" />
-          </div>
-          <div style={{ marginBottom: 16 }}>
-            <label style={{ display: "block", marginBottom: 8 }}>Loại</label>
-            <Select style={{ width: "100%" }} placeholder="Chọn loại tin nhắn">
+          </Form.Item>
+          <Form.Item
+            name="type"
+            label="Loại"
+            rules={[{ required: true, message: "Vui lòng chọn loại tin nhắn" }]}
+          >
+            <Select placeholder="Chọn loại tin nhắn">
               <Select.Option value="info">Thông tin</Select.Option>
               <Select.Option value="warning">Cảnh báo</Select.Option>
               <Select.Option value="error">Lỗi</Select.Option>
             </Select>
-          </div>
-          <div style={{ marginBottom: 16 }}>
-            <label style={{ display: "block", marginBottom: 8 }}>
-              Phòng thi
-            </label>
-            <Select style={{ width: "100%" }} placeholder="Chọn phòng thi">
-              <Select.Option value={0}>Tất cả phòng</Select.Option>
-              {mockRooms.map((room) => (
+          </Form.Item>
+          <Form.Item
+            name="roomId"
+            label="Phòng thi"
+            rules={[{ required: true, message: "Vui lòng chọn phòng thi" }]}
+          >
+            <Select
+              placeholder="Chọn phòng thi"
+              loading={roomsQuery.isLoading}
+              showSearch
+              filterOption={(input, option) =>
+                (option?.children as string)
+                  ?.toLowerCase()
+                  .includes(input.toLowerCase())
+              }
+            >
+              {roomsQuery.data?.map((room: Room) => (
                 <Select.Option key={room.id} value={room.id}>
-                  {room.accessCode}
+                  {room.accessCode || `Room #${room.id}`}
                 </Select.Option>
               ))}
             </Select>
-          </div>
-          <div style={{ marginBottom: 16 }}>
-            <label style={{ display: "block", marginBottom: 8 }}>
-              Nội dung
-            </label>
-            <TextArea rows={4} placeholder="Nhập nội dung tin nhắn" />
-          </div>
-        </div>
+          </Form.Item>
+          <Form.Item
+            name="content"
+            label="Nội dung"
+            rules={[{ required: true, message: "Vui lòng nhập nội dung" }]}
+          >
+            <TextArea
+              rows={4}
+              placeholder="Nhập nội dung tin nhắn"
+              showCount
+              maxLength={500}
+            />
+          </Form.Item>
+        </Form>
       </Modal>
     </div>
   );

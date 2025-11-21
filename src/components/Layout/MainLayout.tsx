@@ -14,6 +14,7 @@ import {
   MessageOutlined,
   //   AppstoreOutlined,
   CameraOutlined,
+  RobotOutlined,
   //   CheckCircleOutlined,
 } from "@ant-design/icons";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
@@ -80,6 +81,11 @@ const MainLayout: React.FC = () => {
       key: "/logs",
       icon: <HistoryOutlined />,
       label: "Lịch sử Hoạt động",
+    },
+    {
+      key: "/ai-agent",
+      icon: <RobotOutlined />,
+      label: "AI Agent",
     },
     {
       key: "/settings",

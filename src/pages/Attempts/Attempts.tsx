@@ -10,6 +10,8 @@ import {
   Select,
   Empty,
   Spin,
+  Input,
+  Space,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
@@ -20,12 +22,12 @@ import {
 } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
 import { fetchContests } from "../../services/contestService";
-import { fetchAttemptsByContest } from "../../services/attemptService";
-import { fetchViolations } from "../../services/violationService";
-import type { Attempt } from "../../types";
+import { searchAttempts } from "../../services/attemptService";
+import type { Attempt, PaginatedResult } from "../../types";
 
 const Attempts: React.FC = () => {
   const navigate = useNavigate();
+  const PAGE_SIZE = 10;
   const { data: contests } = useQuery({
     queryKey: ["contests"],
     queryFn: fetchContests,
@@ -33,6 +35,10 @@ const Attempts: React.FC = () => {
   const [selectedContest, setSelectedContest] = React.useState<number | null>(
     null
   );
+  const [page, setPage] = React.useState(1);
+  const [statusFilter, setStatusFilter] = React.useState<string | undefined>();
+  const [searchValue, setSearchValue] = React.useState("");
+  const [keyword, setKeyword] = React.useState("");
 
   React.useEffect(() => {
     if (!contests || !contests.length) return;
@@ -41,25 +47,27 @@ const Attempts: React.FC = () => {
     }
   }, [contests, selectedContest]);
 
-  const attemptsQuery = useQuery({
-    queryKey: ["attempts", "contest", selectedContest],
-    queryFn: () => fetchAttemptsByContest(selectedContest!),
+  const attemptsQuery = useQuery<PaginatedResult<Attempt>>({
+    queryKey: [
+      "attempts",
+      {
+        contest: selectedContest,
+        page,
+        statusFilter,
+        keyword,
+      },
+    ],
+    queryFn: () =>
+      searchAttempts({
+        page,
+        pageSize: PAGE_SIZE,
+        contestId: selectedContest ?? undefined,
+        status: statusFilter,
+        keyword: keyword || undefined,
+      }),
     enabled: Boolean(selectedContest),
+    placeholderData: (previousData) => previousData,
   });
-
-  const violationsQuery = useQuery({
-    queryKey: ["violations"],
-    queryFn: fetchViolations,
-  });
-
-  const violationMap = React.useMemo(() => {
-    const map = new Map<number, number>();
-    violationsQuery.data?.forEach((violation) => {
-      const count = map.get(violation.attemptId) ?? 0;
-      map.set(violation.attemptId, count + 1);
-    });
-    return map;
-  }, [violationsQuery.data]);
 
   const contestMap = React.useMemo(() => {
     const map = new Map<number, string>();
@@ -114,7 +122,7 @@ const Attempts: React.FC = () => {
       key: "violations",
       width: 100,
       render: (_, record) => {
-        const count = violationMap.get(record.id) ?? 0;
+        const count = record.violationCount ?? 0;
         return (
           <Tag
             color={count > 0 ? "red" : "green"}
@@ -140,7 +148,17 @@ const Attempts: React.FC = () => {
             text: "Đang thi",
             icon: <ClockCircleOutlined />,
           },
+          started: {
+            color: "green",
+            text: "Đang thi",
+            icon: <ClockCircleOutlined />,
+          },
           completed: {
+            color: "blue",
+            text: "Hoàn thành",
+            icon: <CheckCircleOutlined />,
+          },
+          ended: {
             color: "blue",
             text: "Hoàn thành",
             icon: <CheckCircleOutlined />,
@@ -180,14 +198,35 @@ const Attempts: React.FC = () => {
     },
   ];
 
-  const attempts = attemptsQuery.data ?? [];
+  const attemptResult = attemptsQuery.data;
+  const attemptRows = attemptResult?.data ?? [];
+  const statusSummary = (attemptResult?.summary as { status?: Record<string, number> } | undefined)?.status;
+  const runningCount =
+    statusSummary?.started ??
+    statusSummary?.active ??
+    0;
+  const completedCount =
+    statusSummary?.ended ??
+    statusSummary?.completed ??
+    0;
+  const totalViolations =
+    (attemptResult?.summary as { totalViolations?: number } | undefined)?.totalViolations ??
+    0;
 
-  const activeAttempts = attempts.filter((a) => a.status === "active");
-  const completedAttempts = attempts.filter((a) => a.status === "completed");
-  const totalViolations = attempts.reduce(
-    (sum, attempt) => sum + (violationMap.get(attempt.id) ?? 0),
-    0
-  );
+  const handleContestChange = (value: number) => {
+    setSelectedContest(value);
+    setPage(1);
+  };
+
+  const handleStatusChange = (value: string | undefined) => {
+    setStatusFilter(value);
+    setPage(1);
+  };
+
+  const handleSearch = (value: string) => {
+    setKeyword(value.trim());
+    setPage(1);
+  };
 
   return (
     <div>
@@ -202,7 +241,7 @@ const Attempts: React.FC = () => {
               style={{ width: "100%", marginTop: 8 }}
               placeholder="Chọn cuộc thi"
               value={selectedContest ?? undefined}
-              onChange={setSelectedContest}
+              onChange={handleContestChange}
               options={contests?.map((contest) => ({
                 label: contest.name,
                 value: contest.id,
@@ -224,7 +263,7 @@ const Attempts: React.FC = () => {
                   <div
                     style={{ fontSize: 32, fontWeight: "bold", color: "#52c41a" }}
                   >
-                    {activeAttempts.length}
+                    {runningCount}
                   </div>
                 </div>
               </Card>
@@ -236,7 +275,7 @@ const Attempts: React.FC = () => {
                   <div
                     style={{ fontSize: 32, fontWeight: "bold", color: "#1890ff" }}
                   >
-                    {completedAttempts.length}
+                    {completedCount}
                   </div>
                 </div>
               </Card>
@@ -257,6 +296,40 @@ const Attempts: React.FC = () => {
         </Col>
       </Row>
 
+      <Card style={{ marginBottom: 16 }}>
+        <Space wrap>
+          <Select
+            allowClear
+            placeholder="Trạng thái thí sinh"
+            style={{ width: 200 }}
+            value={statusFilter}
+            onChange={handleStatusChange}
+            options={[
+              { label: "Đang thi", value: "started" },
+              { label: "Hoàn thành", value: "ended" },
+              { label: "Chờ", value: "pending" },
+            ]}
+          />
+          <Input.Search
+            allowClear
+            placeholder="Tìm theo tên, IP, phòng"
+            style={{ width: 260 }}
+            value={searchValue}
+            onChange={(event) => {
+              const nextValue = event.target.value;
+              setSearchValue(nextValue);
+              if (!nextValue) {
+                handleSearch("");
+              }
+            }}
+            onSearch={(value) => {
+              setSearchValue(value);
+              handleSearch(value);
+            }}
+          />
+        </Space>
+      </Card>
+
       <Card>
         {attemptsQuery.isLoading ? (
           <div
@@ -269,12 +342,18 @@ const Attempts: React.FC = () => {
           >
             <Spin tip="Đang tải danh sách thí sinh..." />
           </div>
-        ) : attempts.length ? (
+        ) : attemptRows.length ? (
           <Table
             columns={columns}
-            dataSource={attempts}
+            dataSource={attemptRows}
             rowKey="id"
-            pagination={{ pageSize: 10 }}
+            pagination={{
+              current: page,
+              pageSize: PAGE_SIZE,
+              total: attemptResult?.total ?? 0,
+              onChange: (nextPage) => setPage(nextPage),
+              showSizeChanger: false,
+            }}
             scroll={{ x: 1000 }}
           />
         ) : (

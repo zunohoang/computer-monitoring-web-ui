@@ -8,6 +8,7 @@ import {
   Modal,
   Select,
   Input,
+  InputNumber,
   message,
   Spin,
   Empty,
@@ -16,8 +17,11 @@ import {
 import type { ColumnsType } from "antd/es/table";
 import { EyeOutlined, CheckOutlined, WarningOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchViolations, updateViolation } from "../../services/violationService";
-import type { Violation } from "../../types";
+import {
+  searchViolations,
+  updateViolation,
+} from "../../services/violationService";
+import type { PaginatedResult, Violation } from "../../types";
 
 const { TextArea } = Input;
 
@@ -28,12 +32,30 @@ const Violations: React.FC = () => {
   );
   const [detailModalVisible, setDetailModalVisible] = useState(false);
   const [handleModalVisible, setHandleModalVisible] = useState(false);
-  const [filterStatus, setFilterStatus] = useState<string>("all");
-  const [filterSeverity, setFilterSeverity] = useState<string>("all");
+  const PAGE_SIZE = 10;
+  const [filterStatus, setFilterStatus] = useState<string | undefined>();
+  const [filterSeverity, setFilterSeverity] = useState<string | undefined>();
+  const [attemptIdFilter, setAttemptIdFilter] = useState<number | undefined>();
+  const [keywordValue, setKeywordValue] = useState("");
+  const [keyword, setKeyword] = useState("");
+  const [page, setPage] = useState(1);
 
-  const violationsQuery = useQuery({
-    queryKey: ["violations"],
-    queryFn: fetchViolations,
+  const violationsQuery = useQuery<PaginatedResult<Violation>>({
+    queryKey: [
+      "violations",
+      { page, filterStatus, filterSeverity, attemptIdFilter, keyword },
+    ],
+    queryFn: () =>
+      searchViolations({
+        page,
+        pageSize: PAGE_SIZE,
+        severity: filterSeverity,
+        handled:
+          filterStatus === undefined ? undefined : filterStatus === "true",
+        attemptId: attemptIdFilter,
+        keyword: keyword || undefined,
+      }),
+    placeholderData: (previousData) => previousData,
   });
 
   const handleMutation = useMutation({
@@ -172,17 +194,12 @@ const Violations: React.FC = () => {
     }
   };
 
-  const filteredViolations = (violationsQuery.data ?? []).filter((v) => {
-    if (filterStatus !== "all" && v.handled.toString() !== filterStatus)
-      return false;
-    if (filterSeverity !== "all" && v.severity !== filterSeverity) return false;
-    return true;
-  });
-
-  const unhandledCount =
-    violationsQuery.data?.filter((v) => !v.handled).length ?? 0;
-  const highSeverityCount =
-    violationsQuery.data?.filter((v) => v.severity === "high").length ?? 0;
+  const summary = violationsQuery.data?.summary as
+    | { handled?: Record<string, number>; severity?: Record<string, number> }
+    | undefined;
+  const unhandledCount = summary?.handled?.pending ?? 0;
+  const highSeverityCount = summary?.severity?.high ?? 0;
+  const totalViolations = violationsQuery.data?.total ?? 0;
 
   return (
     <div>
@@ -216,7 +233,7 @@ const Violations: React.FC = () => {
           <div style={{ textAlign: "center" }}>
             <div style={{ fontSize: 16 }}>Tổng vi phạm</div>
             <div style={{ fontSize: 32, fontWeight: "bold", color: "#1890ff" }}>
-              {violationsQuery.data?.length ?? 0}
+              {totalViolations}
             </div>
           </div>
         </Card>
@@ -227,24 +244,59 @@ const Violations: React.FC = () => {
           <Select
             style={{ width: 200 }}
             placeholder="Lọc theo trạng thái"
+            allowClear
             value={filterStatus}
-            onChange={setFilterStatus}
-          >
-            <Select.Option value="all">Tất cả trạng thái</Select.Option>
-            <Select.Option value="false">Chưa xử lý</Select.Option>
-            <Select.Option value="true">Đã xử lý</Select.Option>
-          </Select>
+            onChange={(value) => {
+              setFilterStatus(value);
+              setPage(1);
+            }}
+            options={[
+              { label: "Chưa xử lý", value: "false" },
+              { label: "Đã xử lý", value: "true" },
+            ]}
+          />
           <Select
             style={{ width: 200 }}
             placeholder="Lọc theo mức độ"
+            allowClear
             value={filterSeverity}
-            onChange={setFilterSeverity}
-          >
-            <Select.Option value="all">Tất cả mức độ</Select.Option>
-            <Select.Option value="high">Cao</Select.Option>
-            <Select.Option value="medium">Trung bình</Select.Option>
-            <Select.Option value="low">Thấp</Select.Option>
-          </Select>
+            onChange={(value) => {
+              setFilterSeverity(value);
+              setPage(1);
+            }}
+            options={[
+              { label: "Cao", value: "high" },
+              { label: "Trung bình", value: "medium" },
+              { label: "Thấp", value: "low" },
+            ]}
+          />
+          <InputNumber
+            placeholder="Attempt ID"
+            value={attemptIdFilter}
+            onChange={(value) => {
+              setAttemptIdFilter(value ?? undefined);
+              setPage(1);
+            }}
+          />
+          <Input.Search
+            allowClear
+            placeholder="Từ khóa"
+            style={{ width: 200 }}
+            value={keywordValue}
+            onChange={(event) => {
+              const value = event.target.value;
+              setKeywordValue(value);
+              if (!value) {
+                setKeyword("");
+                setPage(1);
+              }
+            }}
+            onSearch={(value) => {
+              setKeyword(value.trim());
+              setKeywordValue(value);
+              setPage(1);
+            }}
+          />
         </div>
 
         {violationsQuery.isLoading ? (
@@ -258,12 +310,18 @@ const Violations: React.FC = () => {
           >
             <Spin tip="Đang tải danh sách vi phạm..." />
           </div>
-        ) : filteredViolations.length ? (
+        ) : (violationsQuery.data?.data ?? []).length ? (
           <Table
             columns={columns}
-            dataSource={filteredViolations}
+            dataSource={violationsQuery.data?.data ?? []}
             rowKey="id"
-            pagination={{ pageSize: 10 }}
+            pagination={{
+              current: page,
+              pageSize: PAGE_SIZE,
+              total: totalViolations,
+              onChange: (nextPage) => setPage(nextPage),
+              showSizeChanger: false,
+            }}
             scroll={{ x: 1200 }}
           />
         ) : (
