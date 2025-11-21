@@ -22,7 +22,7 @@ interface Message {
   role: "user" | "assistant";
   content: string;
   timestamp: Date;
-  data?: any; // Dữ liệu kèm theo từ AI response
+  data?: unknown; // Dữ liệu kèm theo từ AI response
 }
 
 const AIAgent: React.FC = () => {
@@ -104,7 +104,7 @@ const AIAgent: React.FC = () => {
   }, [messages, loading]);
 
   // Render message với các link có thể click
-  const renderMessageContent = (content: string, data?: any) => {
+  const renderMessageContent = (content: string, data?: unknown) => {
     // Parse content để tìm các ID và tạo link
     const parts: (string | React.ReactElement)[] = [];
     let lastIndex = 0;
@@ -138,57 +138,58 @@ const AIAgent: React.FC = () => {
 
     // Nếu có data, ưu tiên dùng data để tạo link chính xác hơn
     if (data) {
+      const dataObj = data as Record<string, unknown>;
       // Contest
-      if (data.id && data.name && !data.accessCode) {
+      if (dataObj.id && dataObj.name && !dataObj.accessCode) {
         parts.push(
           <span key="text">{content.substring(0, content.indexOf('ID:'))}</span>,
           <a
             key="link"
-            href={`/contests/${data.id}`}
+            href={`/contests/${dataObj.id}`}
             target="_blank"
             rel="noopener noreferrer"
             style={{ color: '#1890ff', textDecoration: 'underline', cursor: 'pointer' }}
           >
-            {data.name} (ID: {data.id})
+            {String(dataObj.name)} (ID: {String(dataObj.id)})
           </a>
         );
         return <>{parts}</>;
       }
       // Room
-      if (data.id && data.accessCode) {
+      if (dataObj.id && dataObj.accessCode) {
         parts.push(
           <span key="text">{content.substring(0, content.indexOf('ID:'))}</span>,
           <a
             key="link"
-            href={`/rooms/${data.id}`}
+            href={`/rooms/${dataObj.id}`}
             target="_blank"
             rel="noopener noreferrer"
             style={{ color: '#1890ff', textDecoration: 'underline', cursor: 'pointer' }}
           >
-            {data.accessCode} (ID: {data.id})
+            {String(dataObj.accessCode)} (ID: {String(dataObj.id)})
           </a>
         );
         return <>{parts}</>;
       }
       // Attempt
-      if (data.id && data.sbd) {
+      if (dataObj.id && dataObj.sbd) {
         parts.push(
           <span key="text">{content.substring(0, content.indexOf('ID:'))}</span>,
           <a
             key="link"
-            href={`/attempts/${data.id}`}
+            href={`/attempts/${dataObj.id}`}
             target="_blank"
             rel="noopener noreferrer"
             style={{ color: '#1890ff', textDecoration: 'underline', cursor: 'pointer' }}
           >
-            Attempt {data.id} (SBD: {data.sbd})
+            Attempt {String(dataObj.id)} (SBD: {String(dataObj.sbd)})
           </a>
         );
         return <>{parts}</>;
       }
       // Array of items
       if (Array.isArray(data) && data.length > 0) {
-        const firstItem = data[0];
+        const firstItem = data[0] as Record<string, unknown>;
         // Contest array
         if (firstItem.name && !firstItem.accessCode) {
           return (
@@ -197,7 +198,7 @@ const AIAgent: React.FC = () => {
                 const contestMatch = line.match(/ID:\s*(\d+)/);
                 if (contestMatch) {
                   const contestId = contestMatch[1];
-                  const contest = data.find((c: any) => c.id === parseInt(contestId));
+                  const contest = (data as Array<Record<string, unknown>>).find((c) => c.id === parseInt(contestId));
                   if (contest) {
                     return (
                       <div key={idx}>
@@ -209,7 +210,7 @@ const AIAgent: React.FC = () => {
                           rel="noopener noreferrer"
                           style={{ color: '#1890ff', textDecoration: 'underline', cursor: 'pointer' }}
                         >
-                          {contest.name} (ID: {contestId})
+                          {String(contest.name)} (ID: {contestId})
                         </a>
                       </div>
                     );
@@ -228,7 +229,7 @@ const AIAgent: React.FC = () => {
                 const roomMatch = line.match(/ID:\s*(\d+)/);
                 if (roomMatch) {
                   const roomId = roomMatch[1];
-                  const room = data.find((r: any) => r.id === parseInt(roomId));
+                  const room = (data as Array<Record<string, unknown>>).find((r) => r.id === parseInt(roomId));
                   if (room) {
                     return (
                       <div key={idx}>
@@ -240,7 +241,7 @@ const AIAgent: React.FC = () => {
                           rel="noopener noreferrer"
                           style={{ color: '#1890ff', textDecoration: 'underline', cursor: 'pointer' }}
                         >
-                          {room.accessCode} (ID: {roomId})
+                          {String(room.accessCode)} (ID: {roomId})
                         </a>
                       </div>
                     );
@@ -259,7 +260,7 @@ const AIAgent: React.FC = () => {
                 const attemptMatch = line.match(/Attempt ID:\s*(\d+)/);
                 if (attemptMatch) {
                   const attemptId = attemptMatch[1];
-                  const attempt = data.find((a: any) => a.id === parseInt(attemptId));
+                  const attempt = (data as Array<Record<string, unknown>>).find((a) => a.id === parseInt(attemptId));
                   if (attempt) {
                     return (
                       <div key={idx}>
@@ -271,7 +272,7 @@ const AIAgent: React.FC = () => {
                           rel="noopener noreferrer"
                           style={{ color: '#1890ff', textDecoration: 'underline', cursor: 'pointer' }}
                         >
-                          Attempt {attemptId} (SBD: {attempt.sbd})
+                          Attempt {attemptId} (SBD: {String(attempt.sbd)})
                         </a>
                       </div>
                     );

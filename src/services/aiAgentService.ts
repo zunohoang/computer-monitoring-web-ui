@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unused-vars */
 import { generateContent } from "./geminiService";
 import * as contestService from "./contestService";
 import * as roomService from "./roomService";
@@ -34,15 +35,15 @@ export interface ThinkingStep {
   content: string;
   apiEndpoint?: string;
   apiMethod?: string;
-  apiParams?: any;
-  apiResult?: any;
+  apiParams?: unknown;
+  apiResult?: unknown;
   timestamp: Date;
 }
 
 export interface AgentResponse {
   success: boolean;
   message: string;
-  data?: any;
+  data?: unknown;
   thinkingSteps?: ThinkingStep[];
 }
 
@@ -240,7 +241,7 @@ async function analyzeIntent(userInput: string): Promise<IntentAnalysis> {
     const response = await generateContent(prompt);
     
     // Loại bỏ markdown code blocks nếu có
-    let jsonText = response.replace(/```json/g, "").replace(/```/g, "").trim();
+    const jsonText = response.replace(/```json/g, "").replace(/```/g, "").trim();
     
     // Parse JSON
     const intent = JSON.parse(jsonText) as IntentAnalysis;
@@ -255,13 +256,6 @@ async function analyzeIntent(userInput: string): Promise<IntentAnalysis> {
   }
 }
 
-// Helper function để wrap response với thinkingSteps
-function wrapResponse(response: Omit<AgentResponse, "thinkingSteps">, thinkingSteps: ThinkingStep[]): AgentResponse {
-  return {
-    ...response,
-    thinkingSteps: thinkingSteps.length > 0 ? thinkingSteps : undefined,
-  };
-}
 
 async function executeAction(
   intent: IntentAnalysis,
@@ -668,8 +662,8 @@ async function deleteContest(
 
 async function updateContest(
   params: IntentAnalysis["parameters"],
-  thinkingSteps?: ThinkingStep[],
-  stepCounter?: number
+  _thinkingSteps?: ThinkingStep[],
+  _stepCounter?: number
 ): Promise<AgentResponse> {
   if (!params.contestId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID cuộc thi cần cập nhật" };
@@ -775,10 +769,11 @@ async function getContestDetail(
 
 // ========== ROOM METHODS ==========
 
+
 async function createRoom(
   params: IntentAnalysis["parameters"],
-  thinkingSteps?: ThinkingStep[],
-  stepCounter?: number
+  _thinkingSteps?: ThinkingStep[],
+  _stepCounter?: number
 ): Promise<AgentResponse> {
   if (!params.contestId || !params.accessCode) {
     return { success: false, message: "❌ Cần có contestId và accessCode để tạo phòng" };
@@ -828,8 +823,8 @@ async function listRooms(): Promise<AgentResponse> {
 
 async function listRoomsByContest(
   params: IntentAnalysis["parameters"],
-  thinkingSteps?: ThinkingStep[],
-  stepCounter?: number
+  _thinkingSteps?: ThinkingStep[],
+  _stepCounter?: number
 ): Promise<AgentResponse> {
   if (!params.contestId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID cuộc thi" };
@@ -856,8 +851,8 @@ async function listRoomsByContest(
 
 async function deleteRoom(
   params: IntentAnalysis["parameters"],
-  thinkingSteps?: ThinkingStep[],
-  stepCounter?: number
+  _thinkingSteps?: ThinkingStep[],
+  _stepCounter?: number
 ): Promise<AgentResponse> {
   if (!params.roomId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID phòng cần xóa" };
@@ -872,8 +867,8 @@ async function deleteRoom(
 
 async function getRoomDetail(
   params: IntentAnalysis["parameters"],
-  thinkingSteps?: ThinkingStep[],
-  stepCounter?: number
+  _thinkingSteps?: ThinkingStep[],
+  _stepCounter?: number
 ): Promise<AgentResponse> {
   if (!params.roomId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID phòng" };
@@ -900,8 +895,8 @@ async function getRoomDetail(
 // ========== VIOLATION METHODS ==========
 
 async function listViolations(
-  thinkingSteps?: ThinkingStep[],
-  stepCounter?: number
+  _thinkingSteps?: ThinkingStep[],
+  _stepCounter?: number
 ): Promise<AgentResponse> {
   const violations = await violationService.fetchViolations();
   
@@ -927,8 +922,8 @@ async function listViolations(
 
 async function listViolationsByAttempt(
   params: IntentAnalysis["parameters"],
-  thinkingSteps?: ThinkingStep[],
-  stepCounter?: number
+  _thinkingSteps?: ThinkingStep[],
+  _stepCounter?: number
 ): Promise<AgentResponse> {
   if (!params.attemptId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID attempt" };
@@ -953,8 +948,8 @@ async function listViolationsByAttempt(
 
 async function getViolationDetail(
   params: IntentAnalysis["parameters"],
-  thinkingSteps?: ThinkingStep[],
-  stepCounter?: number
+  _thinkingSteps?: ThinkingStep[],
+  _stepCounter?: number
 ): Promise<AgentResponse> {
   // Note: API might not have get by ID, using search instead
   const violations = await violationService.fetchViolations();
@@ -977,8 +972,8 @@ async function getViolationDetail(
 // ========== STATISTICS METHODS ==========
 
 async function getDashboardStats(
-  thinkingSteps?: ThinkingStep[],
-  stepCounter?: number
+  _thinkingSteps?: ThinkingStep[],
+  _stepCounter?: number
 ): Promise<AgentResponse> {
   const stats = await statisticsService.fetchDashboardStatistics();
 
@@ -993,8 +988,8 @@ async function getDashboardStats(
 }
 
 async function getContestStats(
-  thinkingSteps?: ThinkingStep[],
-  stepCounter?: number
+  _thinkingSteps?: ThinkingStep[],
+  _stepCounter?: number
 ): Promise<AgentResponse> {
   const stats = await statisticsService.fetchContestStatistics();
 
@@ -1009,8 +1004,8 @@ async function getContestStats(
 
 async function getContestDetailStats(
   params: IntentAnalysis["parameters"],
-  thinkingSteps?: ThinkingStep[],
-  stepCounter?: number
+  _thinkingSteps?: ThinkingStep[],
+  _stepCounter?: number
 ): Promise<AgentResponse> {
   if (!params.contestId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID cuộc thi" };
@@ -1032,8 +1027,8 @@ async function getContestDetailStats(
 
 async function getRoomDetailStats(
   params: IntentAnalysis["parameters"],
-  thinkingSteps?: ThinkingStep[],
-  stepCounter?: number
+  _thinkingSteps?: ThinkingStep[],
+  _stepCounter?: number
 ): Promise<AgentResponse> {
   if (!params.roomId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID phòng" };
@@ -1053,8 +1048,8 @@ async function getRoomDetailStats(
 
 async function getParticipantStats(
   params: IntentAnalysis["parameters"],
-  thinkingSteps?: ThinkingStep[],
-  stepCounter?: number
+  _thinkingSteps?: ThinkingStep[],
+  _stepCounter?: number
 ): Promise<AgentResponse> {
   if (!params.attemptId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID attempt" };
@@ -1073,8 +1068,8 @@ async function getParticipantStats(
 }
 
 async function getRoomManagementStats(
-  thinkingSteps?: ThinkingStep[],
-  stepCounter?: number
+  _thinkingSteps?: ThinkingStep[],
+  _stepCounter?: number
 ): Promise<AgentResponse> {
   const stats = await statisticsService.fetchRoomManagementStatistics();
 
@@ -1091,8 +1086,8 @@ async function getRoomManagementStats(
 
 async function addParticipant(
   params: IntentAnalysis["parameters"],
-  thinkingSteps?: ThinkingStep[],
-  stepCounter?: number
+  _thinkingSteps?: ThinkingStep[],
+  _stepCounter?: number
 ): Promise<AgentResponse> {
   if (!params.contestId || !params.sbd || !params.fullName) {
     return { success: false, message: "❌ Cần có contestId, sbd và fullName" };
@@ -1113,8 +1108,8 @@ async function addParticipant(
 
 async function listParticipants(
   params: IntentAnalysis["parameters"],
-  thinkingSteps?: ThinkingStep[],
-  stepCounter?: number
+  _thinkingSteps?: ThinkingStep[],
+  _stepCounter?: number
 ): Promise<AgentResponse> {
   if (!params.contestId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID cuộc thi" };
@@ -1135,8 +1130,8 @@ async function listParticipants(
 // ========== ATTEMPT METHODS ==========
 
 async function listAttempts(
-  thinkingSteps?: ThinkingStep[],
-  stepCounter?: number
+  _thinkingSteps?: ThinkingStep[],
+  _stepCounter?: number
 ): Promise<AgentResponse> {
   return {
     success: false,
@@ -1146,8 +1141,8 @@ async function listAttempts(
 
 async function listAttemptsByContest(
   params: IntentAnalysis["parameters"],
-  thinkingSteps?: ThinkingStep[],
-  stepCounter?: number
+  _thinkingSteps?: ThinkingStep[],
+  _stepCounter?: number
 ): Promise<AgentResponse> {
   if (!params.contestId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID cuộc thi" };
@@ -1176,8 +1171,8 @@ async function listAttemptsByContest(
 
 async function listAttemptsByRoom(
   params: IntentAnalysis["parameters"],
-  thinkingSteps?: ThinkingStep[],
-  stepCounter?: number
+  _thinkingSteps?: ThinkingStep[],
+  _stepCounter?: number
 ): Promise<AgentResponse> {
   if (!params.roomId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID phòng" };
@@ -1202,8 +1197,8 @@ async function listAttemptsByRoom(
 
 async function getAttemptDetail(
   params: IntentAnalysis["parameters"],
-  thinkingSteps?: ThinkingStep[],
-  stepCounter?: number
+  _thinkingSteps?: ThinkingStep[],
+  _stepCounter?: number
 ): Promise<AgentResponse> {
   if (!params.attemptId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID attempt" };
@@ -1234,8 +1229,8 @@ async function getAttemptDetail(
 // ========== AUDIT LOG METHODS ==========
 
 async function listAuditLogs(
-  thinkingSteps?: ThinkingStep[],
-  stepCounter?: number
+  _thinkingSteps?: ThinkingStep[],
+  _stepCounter?: number
 ): Promise<AgentResponse> {
   const auditLogs = await auditLogService.fetchAuditLogs({ page: 1, pageSize: 20 });
   
@@ -1256,8 +1251,8 @@ async function listAuditLogs(
 
 async function listAuditLogsByAttempt(
   params: IntentAnalysis["parameters"],
-  thinkingSteps?: ThinkingStep[],
-  stepCounter?: number
+  _thinkingSteps?: ThinkingStep[],
+  _stepCounter?: number
 ): Promise<AgentResponse> {
   if (!params.attemptId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID attempt" };
@@ -1333,10 +1328,10 @@ async function analyzeContests(
     });
 
     let message = "";
-    let resultData: any = null;
+    let resultData: unknown = null;
 
     switch (analysisType) {
-      case "find_shortest_name":
+      case "find_shortest_name": {
         const shortestContest = contests.reduce((shortest, current) => {
           return current.name.length < shortest.name.length ? current : shortest;
         }, contests[0]);
@@ -1360,8 +1355,9 @@ async function analyzeContests(
 
         resultData = shortestContest;
         break;
+      }
 
-      case "find_longest_name":
+      case "find_longest_name": {
         const longestContest = contests.reduce((longest, current) => {
           return current.name.length > longest.name.length ? current : longest;
         }, contests[0]);
@@ -1385,6 +1381,7 @@ async function analyzeContests(
 
         resultData = longestContest;
         break;
+      }
 
       case "count":
         steps.push({
@@ -1399,7 +1396,7 @@ async function analyzeContests(
         break;
 
       case "general":
-      default:
+      default: {
         // Phân tích tổng quan
         const nameLengths = contests.map(c => c.name.length);
         const avgLength = nameLengths.reduce((a, b) => a + b, 0) / nameLengths.length;
@@ -1432,6 +1429,7 @@ async function analyzeContests(
           contests,
         };
         break;
+      }
     }
 
     steps.push({

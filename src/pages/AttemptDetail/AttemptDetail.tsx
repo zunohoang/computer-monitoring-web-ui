@@ -276,7 +276,7 @@ const AttemptDetail: React.FC = () => {
 
     try {
       const wb = XLSX.utils.book_new();
-      const allData: any[][] = [];
+      const allData: (string | number)[][] = [];
 
       // Header
       allData.push(["BÁO CÁO BÀI LÀM CỦA THÍ SINH"]);

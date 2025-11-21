@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unused-vars */
 import React, { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -106,7 +107,7 @@ const RoomDetail: React.FC = () => {
     onSuccess: (data) => {
       try {
         // Tạo dữ liệu bảng: mỗi dòng là 1 vi phạm (hoặc 1 thí sinh nếu không có vi phạm)
-        const tableData: any[] = [];
+        const tableData: Array<Record<string, unknown>> = [];
         
         data.students.forEach((s) => {
           if (s.violations.length > 0) {

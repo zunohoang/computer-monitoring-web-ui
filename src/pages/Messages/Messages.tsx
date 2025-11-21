@@ -36,7 +36,7 @@ const Messages: React.FC = () => {
       }
       throw new Error("Phải chọn room hoặc attempt");
     },
-    onSuccess: (data: any) => {
+    onSuccess: (data: { message: string; sentCount?: number }) => {
       message.success(
         `Đã gửi tin nhắn thành công! ${data.sentCount ? `(${data.sentCount} attempts)` : ""}`
       );
