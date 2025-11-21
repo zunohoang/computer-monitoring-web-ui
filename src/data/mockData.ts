@@ -620,21 +620,25 @@ export const mockMessages: Message[] = [
 export const mockProcessBlacklist: ProcessBlacklist[] = [
   {
     id: 1,
+    contestId: 1,
     name: "discord.exe",
     description: "Ứng dụng chat Discord",
   },
   {
     id: 2,
+    contestId: 1,
     name: "telegram.exe",
     description: "Ứng dụng chat Telegram",
   },
   {
     id: 3,
+    contestId: 1,
     name: "skype.exe",
     description: "Ứng dụng gọi điện Skype",
   },
   {
     id: 4,
+    contestId: 1,
     name: "teamviewer.exe",
     description: "Ứng dụng điều khiển từ xa TeamViewer",
   },

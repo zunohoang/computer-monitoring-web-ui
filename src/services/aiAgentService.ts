@@ -671,8 +671,6 @@ async function updateContest(
   thinkingSteps?: ThinkingStep[],
   stepCounter?: number
 ): Promise<AgentResponse> {
-  const steps = thinkingSteps || [];
-  let currentStep = stepCounter || 1;
   if (!params.contestId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID cuộc thi cần cập nhật" };
   }
@@ -782,8 +780,6 @@ async function createRoom(
   thinkingSteps?: ThinkingStep[],
   stepCounter?: number
 ): Promise<AgentResponse> {
-  const steps = thinkingSteps || [];
-  let currentStep = stepCounter || 1;
   if (!params.contestId || !params.accessCode) {
     return { success: false, message: "❌ Cần có contestId và accessCode để tạo phòng" };
   }
@@ -835,8 +831,6 @@ async function listRoomsByContest(
   thinkingSteps?: ThinkingStep[],
   stepCounter?: number
 ): Promise<AgentResponse> {
-  const steps = thinkingSteps || [];
-  let currentStep = stepCounter || 1;
   if (!params.contestId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID cuộc thi" };
   }
@@ -865,8 +859,6 @@ async function deleteRoom(
   thinkingSteps?: ThinkingStep[],
   stepCounter?: number
 ): Promise<AgentResponse> {
-  const steps = thinkingSteps || [];
-  let currentStep = stepCounter || 1;
   if (!params.roomId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID phòng cần xóa" };
   }
@@ -883,8 +875,6 @@ async function getRoomDetail(
   thinkingSteps?: ThinkingStep[],
   stepCounter?: number
 ): Promise<AgentResponse> {
-  const steps = thinkingSteps || [];
-  let currentStep = stepCounter || 1;
   if (!params.roomId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID phòng" };
   }
@@ -913,8 +903,6 @@ async function listViolations(
   thinkingSteps?: ThinkingStep[],
   stepCounter?: number
 ): Promise<AgentResponse> {
-  const steps = thinkingSteps || [];
-  let currentStep = stepCounter || 1;
   const violations = await violationService.fetchViolations();
   
   if (!violations || violations.length === 0) {
@@ -942,8 +930,6 @@ async function listViolationsByAttempt(
   thinkingSteps?: ThinkingStep[],
   stepCounter?: number
 ): Promise<AgentResponse> {
-  const steps = thinkingSteps || [];
-  let currentStep = stepCounter || 1;
   if (!params.attemptId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID attempt" };
   }
@@ -970,8 +956,6 @@ async function getViolationDetail(
   thinkingSteps?: ThinkingStep[],
   stepCounter?: number
 ): Promise<AgentResponse> {
-  const steps = thinkingSteps || [];
-  let currentStep = stepCounter || 1;
   // Note: API might not have get by ID, using search instead
   const violations = await violationService.fetchViolations();
   const violation = violations.find((v) => v.id === params.violationId);
@@ -996,8 +980,6 @@ async function getDashboardStats(
   thinkingSteps?: ThinkingStep[],
   stepCounter?: number
 ): Promise<AgentResponse> {
-  const steps = thinkingSteps || [];
-  let currentStep = stepCounter || 1;
   const stats = await statisticsService.fetchDashboardStatistics();
 
   let message = `📊 THỐNG KÊ TỔNG QUAN HỆ THỐNG\n`;
@@ -1014,8 +996,6 @@ async function getContestStats(
   thinkingSteps?: ThinkingStep[],
   stepCounter?: number
 ): Promise<AgentResponse> {
-  const steps = thinkingSteps || [];
-  let currentStep = stepCounter || 1;
   const stats = await statisticsService.fetchContestStatistics();
 
   let message = `📊 THỐNG KÊ CUỘC THI\n`;
@@ -1032,8 +1012,6 @@ async function getContestDetailStats(
   thinkingSteps?: ThinkingStep[],
   stepCounter?: number
 ): Promise<AgentResponse> {
-  const steps = thinkingSteps || [];
-  let currentStep = stepCounter || 1;
   if (!params.contestId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID cuộc thi" };
   }
@@ -1057,8 +1035,6 @@ async function getRoomDetailStats(
   thinkingSteps?: ThinkingStep[],
   stepCounter?: number
 ): Promise<AgentResponse> {
-  const steps = thinkingSteps || [];
-  let currentStep = stepCounter || 1;
   if (!params.roomId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID phòng" };
   }
@@ -1080,8 +1056,6 @@ async function getParticipantStats(
   thinkingSteps?: ThinkingStep[],
   stepCounter?: number
 ): Promise<AgentResponse> {
-  const steps = thinkingSteps || [];
-  let currentStep = stepCounter || 1;
   if (!params.attemptId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID attempt" };
   }
@@ -1102,8 +1076,6 @@ async function getRoomManagementStats(
   thinkingSteps?: ThinkingStep[],
   stepCounter?: number
 ): Promise<AgentResponse> {
-  const steps = thinkingSteps || [];
-  let currentStep = stepCounter || 1;
   const stats = await statisticsService.fetchRoomManagementStatistics();
 
   let message = `📊 THỐNG KÊ QUẢN LÝ PHÒNG\n`;
@@ -1122,8 +1094,6 @@ async function addParticipant(
   thinkingSteps?: ThinkingStep[],
   stepCounter?: number
 ): Promise<AgentResponse> {
-  const steps = thinkingSteps || [];
-  let currentStep = stepCounter || 1;
   if (!params.contestId || !params.sbd || !params.fullName) {
     return { success: false, message: "❌ Cần có contestId, sbd và fullName" };
   }
@@ -1146,8 +1116,6 @@ async function listParticipants(
   thinkingSteps?: ThinkingStep[],
   stepCounter?: number
 ): Promise<AgentResponse> {
-  const steps = thinkingSteps || [];
-  let currentStep = stepCounter || 1;
   if (!params.contestId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID cuộc thi" };
   }
@@ -1170,8 +1138,6 @@ async function listAttempts(
   thinkingSteps?: ThinkingStep[],
   stepCounter?: number
 ): Promise<AgentResponse> {
-  const steps = thinkingSteps || [];
-  let currentStep = stepCounter || 1;
   return {
     success: false,
     message: "ℹ️ Để xem attempts, vui lòng chỉ định cuộc thi hoặc phòng cụ thể",
@@ -1183,8 +1149,6 @@ async function listAttemptsByContest(
   thinkingSteps?: ThinkingStep[],
   stepCounter?: number
 ): Promise<AgentResponse> {
-  const steps = thinkingSteps || [];
-  let currentStep = stepCounter || 1;
   if (!params.contestId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID cuộc thi" };
   }
@@ -1215,8 +1179,6 @@ async function listAttemptsByRoom(
   thinkingSteps?: ThinkingStep[],
   stepCounter?: number
 ): Promise<AgentResponse> {
-  const steps = thinkingSteps || [];
-  let currentStep = stepCounter || 1;
   if (!params.roomId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID phòng" };
   }
@@ -1243,8 +1205,6 @@ async function getAttemptDetail(
   thinkingSteps?: ThinkingStep[],
   stepCounter?: number
 ): Promise<AgentResponse> {
-  const steps = thinkingSteps || [];
-  let currentStep = stepCounter || 1;
   if (!params.attemptId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID attempt" };
   }
@@ -1277,8 +1237,6 @@ async function listAuditLogs(
   thinkingSteps?: ThinkingStep[],
   stepCounter?: number
 ): Promise<AgentResponse> {
-  const steps = thinkingSteps || [];
-  let currentStep = stepCounter || 1;
   const auditLogs = await auditLogService.fetchAuditLogs({ page: 1, pageSize: 20 });
   
   if (!auditLogs || !auditLogs.data || auditLogs.data.length === 0) {
@@ -1301,8 +1259,6 @@ async function listAuditLogsByAttempt(
   thinkingSteps?: ThinkingStep[],
   stepCounter?: number
 ): Promise<AgentResponse> {
-  const steps = thinkingSteps || [];
-  let currentStep = stepCounter || 1;
   if (!params.attemptId) {
     return { success: false, message: "❌ Vui lòng cung cấp ID attempt" };
   }

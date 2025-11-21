@@ -5,9 +5,7 @@ import { SendOutlined, EyeOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { sendMessageToRoom, sendMessageToAttempt, getMessages } from "../../services/messageService";
 import { fetchRooms } from "../../services/roomService";
-import { fetchContests } from "../../services/contestService";
-import { searchAttempts } from "../../services/attemptService";
-import type { Message, Room, Contest, Attempt } from "../../types";
+import type { Message, Room } from "../../types";
 
 const { TextArea } = Input;
 
@@ -15,17 +13,11 @@ const Messages: React.FC = () => {
   const [form] = Form.useForm();
   const queryClient = useQueryClient();
   const [sendModalVisible, setSendModalVisible] = useState(false);
-  const [selectedMessage, setSelectedMessage] = useState<Message | null>(null);
 
-  // Fetch rooms and contests for dropdowns
+  // Fetch rooms for dropdowns
   const roomsQuery = useQuery({
     queryKey: ["rooms"],
     queryFn: fetchRooms,
-  });
-
-  const contestsQuery = useQuery({
-    queryKey: ["contests"],
-    queryFn: fetchContests,
   });
 
   // Mutation for sending message
@@ -67,7 +59,6 @@ const Messages: React.FC = () => {
   };
 
   const handleView = (msg: Message) => {
-    setSelectedMessage(msg);
     Modal.info({
       title: msg.title,
       width: 600,
@@ -283,8 +274,8 @@ const Messages: React.FC = () => {
               loading={roomsQuery.isLoading}
               showSearch
               filterOption={(input, option) =>
-                (option?.children as string)
-                  ?.toLowerCase()
+                String(option?.children ?? "")
+                  .toLowerCase()
                   .includes(input.toLowerCase())
               }
             >
